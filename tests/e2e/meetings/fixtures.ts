@@ -159,19 +159,26 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
   }
 }
 
-// Signs in as the admin by setting the same `auth-token` cookie the login route
-// issues. Skips the test when the secret is not configured. The secret and the
-// token are never logged.
-export async function loginAsAdminCookie(context: BrowserContext): Promise<void> {
+// Builds the same `auth-token` value the login route issues. Returns null when
+// the secret is not configured. The secret and the token are never logged.
+export async function signAdminToken(): Promise<string | null> {
   loadEnvConfig(process.cwd())
   const secret = process.env.JWT_SECRET
-  test.skip(!secret, 'JWT_SECRET missing')
-  if (!secret) return
+  if (!secret) return null
 
-  const value = await new SignJWT({ role: 'admin' })
+  return new SignJWT({ role: 'admin' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('1h')
     .sign(new TextEncoder().encode(secret))
+}
+
+// Signs in as the admin by setting the `auth-token` cookie. Skips the test when
+// the secret is not configured.
+export async function loginAsAdminCookie(context: BrowserContext): Promise<void> {
+  const value = await signAdminToken()
+  test.skip(!value, 'JWT_SECRET missing')
+  if (!value) return
+
   await context.addCookies([{ name: 'auth-token', value, url: 'http://localhost:4500' }])
 }
