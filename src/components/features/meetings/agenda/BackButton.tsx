@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRouter } from '@/i18n/navigation'
+import { useGoBack } from '@/hooks/useGoBack'
 
 interface Props {
   /** Where to go when the tab has no earlier page, e.g. one opened in a new tab. */
@@ -14,14 +14,7 @@ interface Props {
 
 export function BackButton({ fallbackHref, className, withText = false }: Props) {
   const t = useTranslations('meetingAgenda')
-  const router = useRouter()
-
-  // Behaves like the phone's own Back button: BackToHomeGuard has already put
-  // the home page underneath a page opened straight from a WhatsApp link.
-  const goBack = () => {
-    if (window.history.length > 1) router.back()
-    else router.push(fallbackHref)
-  }
+  const goBack = useGoBack(fallbackHref)
 
   return (
     <button type="button" aria-label={t('header.back')} onClick={goBack} className={className}>

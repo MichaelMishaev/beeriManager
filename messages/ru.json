@@ -27,6 +27,7 @@
     "language": "Язык"
   },
   "navigation": {
+    "back": "Назад",
     "home": "Главная",
     "adminHome": "Главная - Комитет",
     "parentsHome": "Главная - Родители",

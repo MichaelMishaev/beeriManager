@@ -1,5 +1,12 @@
 # Bugs found + fixed
 
+## 2026-11-30 — Phone Back closed the app from the calendar; many pages had no back button (gh#2)
+- **How found:** user report on a phone.
+- **Root cause:** (1) the home page's open calendar had no history entry, so Back on the first page left the app; (2) Chromium marks history entries added before the first tap as skippable for the Back button, so `BackToHomeGuard`'s home entry was ignored on a page opened directly. Tests used `history.back()`, which is not affected. (3) Parent pages relied on the small logo to get home.
+- **Fix:** `useBackToClose` for the calendar and holidays dialog; a `CloseWatcher` in the guard until the first tap (touch screens); a back button in the top bar on every page below the home page; the three pages that had their own back button now use that one.
+- **Not verified:** a real Android phone's Back button, and iOS.
+- **Files:** `src/hooks/useBackToClose.ts`, `src/hooks/useGoBack.ts`, `src/components/layout/BackToHomeGuard.tsx`, `src/components/layout/Navigation.tsx`, `src/components/features/homepage/PublicHomepage.tsx`, `tests/e2e/navigation/`.
+
 ## 2026-11-29 — Meeting time saved in the wrong time zone
 - **How found:** while adding the date to the meeting page header; the stored value was `2026-12-04T19:56:00+00:00`.
 - **Root cause:** the new-meeting form sent the `datetime-local` value (no time zone) as is, and the `timestamptz` column read it as UTC. A typed time showed 2 hours late in Israel (3 in summer).

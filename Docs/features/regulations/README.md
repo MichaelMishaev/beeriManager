@@ -14,7 +14,7 @@ Official parent-committee regulations, restyled as a retro-paper **Official Gaze
 | Animated ink stamp (plays once on scroll into view; reduced-motion → static) | `GazetteStamp.tsx` + `gazette-stamp.module.css` |
 | Fonts | next/font in the component: Frank Ruhl Libre (`--font-gz-head`), David Libre (body), Secular One (labels), Noto Serif (Cyrillic) |
 | Index | sticky bar on mobile (floats over content, never shifts layout), side panel ≥ 980px |
-| Back button | flat document-style control; history-back only if the referrer is same-origin, else `/` (the page is mostly opened from WhatsApp links) |
+| Back button | the one in the main top bar (see `../navigation/README.md`); the page has none of its own |
 
 ## Approval state
 `regulationsStatus` in `content-data.ts`:

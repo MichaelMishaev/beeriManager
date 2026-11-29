@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Menu, X, Home, Users, HelpCircle, LogOut, LogIn, Phone, MessageCircle, ClipboardList, Plus, ListChecks, ChevronDown } from 'lucide-react'
+import { ArrowLeft, Menu, X, Home, Users, HelpCircle, LogOut, LogIn, Phone, MessageCircle, ClipboardList, Plus, ListChecks, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LanguageSwitcher } from '@/components/ui/language-switcher'
 import { InstallButton } from '@/components/pwa/InstallButton'
@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { logger } from '@/lib/logger'
 import { trackNavigation, trackEvent, EventCategory, EventAction, UserType } from '@/lib/analytics'
 import { useAuthSession } from '@/hooks/useAuthSession'
+import { useGoBack } from '@/hooks/useGoBack'
 
 // Navigation items - simplified menu
 function useNavItems() {
@@ -33,6 +34,10 @@ function useNavItems() {
   }
 }
 
+// The home page has nowhere to go back to, and every admin page has a back
+// button of its own.
+const HAS_NO_BAR_BACK = /^(\/[a-z]{2})?\/?$|^\/[a-z]{2}\/admin(\/|$)/
+
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
   const [settings, setSettings] = useState<{ committee_name?: string; school_name?: string } | null>(null)
@@ -42,6 +47,9 @@ export function Navigation() {
   const tNav = useTranslations('navigation')
   const navItems = useNavItems()
   const { isAdmin: isAuthenticated } = useAuthSession()
+  const goBack = useGoBack()
+  // Every page below the home page: an installed app has no browser toolbar.
+  const showBack = !HAS_NO_BAR_BACK.test(pathname)
 
   useEffect(() => {
     fetchSettings()
@@ -107,6 +115,17 @@ export function Navigation() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo/Title, Language Switcher & Install Button */}
           <div className="flex items-center gap-3">
+            {showBack && (
+              <button
+                type="button"
+                aria-label={tNav('back')}
+                onClick={goBack}
+                className="-me-2 -ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted active:scale-95"
+              >
+                {/* Points to the reading direction's start: right in Hebrew. */}
+                <ArrowLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
+              </button>
+            )}
             <Link
               href={isAuthenticated ? "/admin" : "/"}
               className="flex items-center gap-3 min-w-0 min-h-[44px] flex-shrink"

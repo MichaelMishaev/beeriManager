@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // Read-only: only navigates public pages, so there is no test data to clean up.
 // Regression: BackToHomeGuard used the instance-patched history.replaceState/pushState, so Next's router
@@ -62,4 +62,96 @@ test('opening the home page directly does not insert extra history entries', asy
   await page.waitForTimeout(1000)
   // about:blank + the home page itself
   expect(await page.evaluate(() => history.length)).toBe(2)
+})
+
+// regression: see gh#2 — on an Android phone, Back on the calendar closed the app.
+test.describe('Back on the calendar stays in the app', () => {
+  // A phone: touch input. The service worker would reload the page mid-test.
+  test.use({ hasTouch: true, serviceWorkers: 'block' })
+
+  // Local dev talks to the production database: block everything that writes.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/*', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()))
+  })
+
+  const toggle = (page: Page) => page.getByRole('button', { name: /לוח השנה וחגים/ })
+
+  async function openHome(page: Page) {
+    await page.goto('/he')
+    await page.waitForLoadState('networkidle')
+  }
+
+  test('home page: Back closes the open calendar instead of leaving', async ({ page }) => {
+    await openHome(page)
+    await toggle(page).click()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+
+    await page.goBack()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    expect(new URL(page.url()).pathname).toBe('/he')
+  })
+
+  test('home page: closing the calendar by its button leaves no extra Back step', async ({ page }) => {
+    await page.goto('/manifest.json')
+    await openHome(page)
+    await toggle(page).click()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    await toggle(page).click()
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false')
+    await page.waitForTimeout(500)
+
+    await page.goBack()
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/manifest.json')
+  })
+
+  test('home page: Back from an event brings the calendar back, still open', async ({ page }) => {
+    await openHome(page)
+    await toggle(page).click()
+    await page.goto('/he/help')
+    await page.goBack()
+
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true', { timeout: 30000 })
+  })
+
+  test('home page: Back closes the holidays dialog and leaves the calendar open', async ({ page }) => {
+    await openHome(page)
+    await toggle(page).click()
+    const widget = page.getByRole('button', { name: /הצג את כל החגים/ })
+    test.skip((await widget.count()) === 0, 'no upcoming holiday to open the dialog from')
+    // The widget's title: its share button in the same row stops the tap.
+    await widget.click({ position: { x: 40, y: 80 } })
+    await expect(page.getByRole('dialog')).toBeVisible()
+
+    await page.goBack()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true')
+    expect(new URL(page.url()).pathname).toBe('/he')
+  })
+
+  // Chrome on Android skips history entries a page adds before the first tap, so
+  // the guard's home entry alone cannot stop Back from closing the app. A close
+  // watcher receives the Back press instead. Escape sends the same close request.
+  test('calendar opened directly: Back before any tap goes home', async ({ page }) => {
+    await page.goto('/he/calendar')
+    await page.waitForLoadState('networkidle')
+    await page.waitForTimeout(1500)
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 30000 }).toBe('/he')
+  })
+
+  test('calendar opened directly: after a tap, history alone handles Back', async ({ page }) => {
+    await page.goto('/he/calendar')
+    await page.waitForLoadState('networkidle')
+    await page.waitForTimeout(1500)
+    await page.getByRole('heading', { level: 1 }).tap()
+    await page.getByRole('heading', { level: 1 }).click()
+
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1500)
+    expect(new URL(page.url()).pathname).toBe('/he/calendar')
+
+    await page.goBack()
+    await expect.poll(() => new URL(page.url()).pathname, { timeout: 30000 }).toBe('/he')
+  })
 })

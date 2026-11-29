@@ -2,6 +2,8 @@
 
 import Link from 'next/link'
 import { Link as LocaleLink } from '@/i18n/navigation'
+import { useTranslations } from 'next-intl'
+import { useGoBack } from '@/hooks/useGoBack'
 import { useState, useEffect } from 'react'
 import {
   CheckSquare,
@@ -31,6 +33,8 @@ import {
 } from 'lucide-react'
 
 export default function LandingPage() {
+  const tNav = useTranslations('navigation')
+  const goBack = useGoBack()
   const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [scrollY, setScrollY] = useState(0)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -187,7 +191,17 @@ export default function LandingPage() {
       }`}>
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
-            {/* Logo: the way back to the parents' home page */}
+            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={tNav('back')}
+              onClick={goBack}
+              className="-ms-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10"
+            >
+              <ArrowLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
+            </button>
+
+            {/* Logo: the way to the parents' home page */}
             <LocaleLink href="/" className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#FFD659] to-[#FFB020] flex items-center justify-center shadow-lg shadow-[#FFD659]/20">
                 <GraduationCap className="w-6 h-6 text-[#0a0b1a]" strokeWidth={2.5} />
@@ -197,6 +211,7 @@ export default function LandingPage() {
                 <p className="text-xs text-[#FFD659] font-semibold">נתניה</p>
               </div>
             </LocaleLink>
+            </div>
 
             {/* Desktop Menu */}
             <div className="hidden md:flex items-center gap-8">

@@ -36,6 +36,48 @@ test.describe('Every public page offers a way home', () => {
   }
 })
 
+// An installed app has no browser toolbar: without a back button a page is a dead end.
+const BACK_PAGES = [...PUBLIC_PAGES, 'landing']
+
+const backButton = (page: Page) => page.getByRole('button', { name: 'חזרה', exact: true })
+
+test.describe('Every page below the home page has a back button', () => {
+  for (const path of BACK_PAGES) {
+    test(`/he/${path}`, async ({ page }) => {
+      await page.goto(`/he/${path}`)
+
+      await backButton(page).first().click({ trial: true, timeout: 30000 })
+      await expect(backButton(page)).toHaveCount(1)
+    })
+  }
+
+  test('the home page has none', async ({ page }) => {
+    await page.goto('/he')
+
+    await homeLogo(page).click({ trial: true, timeout: 30000 })
+    await expect(backButton(page)).toHaveCount(0)
+  })
+
+  test('it leads home from a page opened directly', async ({ page }) => {
+    await page.goto('/he/calendar')
+    await page.waitForLoadState('networkidle')
+
+    await backButton(page).click()
+    await expect.poll(() => pathname(page), { timeout: 30000 }).toBe('/he')
+  })
+
+  test('it fits a 320px screen without sideways scrolling', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto('/ru/calendar')
+
+    const back = page.getByRole('button', { name: 'Назад', exact: true })
+    await back.click({ trial: true, timeout: 30000 })
+    await page.locator('nav button[aria-expanded]').last().click({ trial: true })
+    const bar = await page.locator('nav').first().evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(bar).toBeLessThanOrEqual(0)
+  })
+})
+
 test.describe('Landing page', () => {
   test('shows only its own top bar', async ({ page }) => {
     await page.goto('/he/landing')
@@ -58,7 +100,8 @@ test.describe('Landing page', () => {
 
     // The site footer has a <nav> of its own, so pick the page's top bar.
     const bar = page.locator('nav').filter({ hasText: 'התכניות' })
-    await bar.getByRole('button').click()
+    // The menu button is the bar's last button; the first one goes back.
+    await bar.getByRole('button').last().click()
     await expect(bar.getByRole('link', { name: 'התכניות' }).last()).toBeVisible()
   })
 })

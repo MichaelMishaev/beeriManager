@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import { ArrowLeft, ArrowRight, ArrowUp, ChevronDown, FileDown } from 'lucide-react'
+import { ArrowUp, ChevronDown, FileDown } from 'lucide-react'
 import { Frank_Ruhl_Libre, David_Libre, Secular_One, Noto_Serif } from 'next/font/google'
 import { toast } from 'sonner'
-import { Link, useRouter } from '@/i18n/navigation'
+import { Link } from '@/i18n/navigation'
 import { ShareButton } from '@/components/ui/share-button'
 import { GazetteStamp } from '@/components/features/protocols/GazetteStamp'
 import { getClassCommitteeBylawsByLocale } from '@/lib/data/class-committee-bylaws'
@@ -60,7 +60,6 @@ export function ClassCommitteeBylawsContent() {
   const locale = useLocale()
   const t = useTranslations('classBylawsPage')
   const dir = locale === 'he' ? 'rtl' : 'ltr'
-  const router = useRouter()
 
   const printRef = useRef<HTMLDivElement>(null)
   const progressRef = useRef<HTMLDivElement>(null)
@@ -145,21 +144,6 @@ export function ClassCommitteeBylawsContent() {
     setIndexOpen(false)
   }, [])
 
-  // Mostly opened from WhatsApp links: only go "back" when the previous page is ours,
-  // otherwise history.back() would drop the reader out of the app.
-  const goBack = useCallback(() => {
-    let cameFromApp = false
-    try {
-      const ref = document.referrer ? new URL(document.referrer) : null
-      // a self-referrer (page reloaded itself) is not a previous page: going "back" would leave the app
-      cameFromApp = !!ref && ref.origin === window.location.origin && ref.pathname !== window.location.pathname
-    } catch {
-      cameFromApp = false
-    }
-    if (cameFromApp) router.back()
-    else router.push('/')
-  }, [router])
-
   async function exportToPDF() {
     if (!printRef.current) {
       toast.error(t('loadError'))
@@ -219,7 +203,6 @@ export function ClassCommitteeBylawsContent() {
     ? t('signaturesIndex')
     : data.sections.find((s) => s.number === currentSection)?.title ?? ''
 
-  const BackIcon = dir === 'rtl' ? ArrowRight : ArrowLeft
   const signatories = [t('signatoryChair'), t('signatoryClassRep')]
 
   return (
@@ -245,12 +228,6 @@ export function ClassCommitteeBylawsContent() {
         <header>
           {/* ── Navigation row ── */}
           <div className={`${gz.backRow} ${styles.navRow}`}>
-            <button type="button" className={gz.backLink} onClick={goBack}>
-              <span className={gz.backArrow} aria-hidden="true">
-                <BackIcon size={16} />
-              </span>
-              <span>{t('back')}</span>
-            </button>
             <Link href="/committee-corner" className={styles.cornerLink}>
               {t('backToCorner')}
             </Link>

@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
-import { ArrowRight, Share2 } from 'lucide-react'
-import Link from 'next/link'
+import { Share2 } from 'lucide-react'
 import { QuoteCardReadOnly } from '@/components/features/prom/quotes/QuoteCardReadOnly'
 import { CategoryFilter } from '@/components/features/prom/quotes/CategoryFilter'
 
@@ -175,13 +174,6 @@ export default function PublicQuotesPage() {
       <header className="bg-white border-b sticky top-0 z-40 shadow-sm">
         <div className="flex items-center justify-between p-4">
           <div className="flex items-center gap-3">
-            <Link
-              href="/he"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-gray-100 active:scale-95 transition-transform touch-manipulation"
-              aria-label="חזרה לעמוד הבית"
-            >
-              <ArrowRight className="h-6 w-6 text-gray-700" />
-            </Link>
             <div>
               <h1 className="text-xl font-bold text-gray-900 leading-tight">
                 {promEvent?.event_name || 'הצעות מחיר'}

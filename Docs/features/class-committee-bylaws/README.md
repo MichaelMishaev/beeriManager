@@ -20,7 +20,7 @@ status badge, the data `footer` shown verbatim in a red notice box, framed artic
 representative: name / signature / date). No document numbers, dates or names are shown — none exist yet.
 
 ## Behaviour
-- Back button: `router.back()` if the referrer is same-origin, otherwise `router.push('/')`; plus a link to the
+- Back button: the one in the main top bar (see `../navigation/README.md`); the page keeps a link to the
   committee corner.
 - Sticky index (mobile bar with disclosure, desktop side panel) with active-section tracking, reading-progress
   ruler, skip link, PDF export (hidden print layout incl. notice + blank signature lines), share.

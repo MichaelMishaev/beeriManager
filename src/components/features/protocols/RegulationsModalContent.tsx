@@ -1,8 +1,7 @@
 'use client'
 
 import { useRef, useMemo, useState, useEffect, useCallback } from 'react'
-import { FileDown, ChevronDown, ArrowUp, ArrowLeft, ArrowRight } from 'lucide-react'
-import { useRouter } from '@/i18n/navigation'
+import { FileDown, ChevronDown, ArrowUp } from 'lucide-react'
 import { Frank_Ruhl_Libre, David_Libre, Secular_One, Noto_Serif } from 'next/font/google'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { ShareButton } from '@/components/ui/share-button'
@@ -141,7 +140,6 @@ export function RegulationsModalContent({ standalone = false }: RegulationsModal
   const t = useTranslations('regulations')
   const locale = useLocale()
   const dir = locale === 'he' ? 'rtl' : 'ltr'
-  const router = useRouter()
 
   const [currentSection, setCurrentSection] = useState(1)
   // After an index click the smooth scroll passes (or never reaches, near the page end) other sections;
@@ -243,21 +241,6 @@ export function RegulationsModalContent({ standalone = false }: RegulationsModal
     setIndexOpen(false)
   }, [])
 
-  // Page is mostly opened from WhatsApp links: only go "back" in history when the previous
-  // page is ours, otherwise history.back() would drop the reader out of the app.
-  const goBack = useCallback(() => {
-    let cameFromApp = false
-    try {
-      const ref = document.referrer ? new URL(document.referrer) : null
-      // a self-referrer (page reloaded itself) is not a previous page: going "back" would leave the app
-      cameFromApp = !!ref && ref.origin === window.location.origin && ref.pathname !== window.location.pathname
-    } catch {
-      cameFromApp = false
-    }
-    if (cameFromApp) router.back()
-    else router.push('/')
-  }, [router])
-
   async function exportToPDF() {
     if (!printRef.current) {
       toast.error(t('loadError'))
@@ -355,7 +338,6 @@ export function RegulationsModalContent({ standalone = false }: RegulationsModal
         {/* ── Gazette masthead ── */}
         <GazetteHeader
           compact={!standalone}
-          onBack={standalone ? goBack : undefined}
           locale={locale}
           regulationsContent={regulationsContent}
           formatApprovalDate={formatApprovalDate}
@@ -513,7 +495,6 @@ export function RegulationsModalContent({ standalone = false }: RegulationsModal
 
 function GazetteHeader({
   compact,
-  onBack,
   locale,
   regulationsContent,
   formatApprovalDate,
@@ -524,7 +505,6 @@ function GazetteHeader({
   t,
 }: {
   compact: boolean
-  onBack?: () => void
   locale: string
   regulationsContent: ReturnType<typeof getRegulationsByLocale>
   formatApprovalDate: (d: string) => string
@@ -540,8 +520,6 @@ function GazetteHeader({
     : t('draftAwaitingApproval')
   // "תשפ״ו–תשפ״ז (2026)" → "תשפ״ו–תשפ״ז" for the seal ribbon
   const yearShort = regulationsContent.academicYear.replace(/\s*\(.*\)\s*$/, '')
-  // "Back" points toward the start of the line: right in RTL, left in LTR
-  const BackIcon = locale === 'he' ? ArrowRight : ArrowLeft
 
   // Hebrew-calendar date is computed after mount: Intl's Hebrew output can differ server vs browser
   const [hebrewDate, setHebrewDate] = useState('')
@@ -556,17 +534,6 @@ function GazetteHeader({
 
   return (
     <header>
-      {onBack && (
-        <div className={styles.backRow}>
-          <button type="button" className={styles.backLink} onClick={onBack}>
-            <span className={styles.backArrow} aria-hidden="true">
-              <BackIcon size={16} />
-            </span>
-            <span>{t('back')}</span>
-          </button>
-        </div>
-      )}
-
       <div className={styles.ears} aria-hidden="true">
         {isApproved && <span>{formatApprovalDate(approvalDate)}</span>}
         <span>{isApproved ? t('earApproved') : t('earDraft')}</span>

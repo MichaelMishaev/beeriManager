@@ -35,6 +35,7 @@ import { he, ru } from 'date-fns/locale'
 import { useTranslations } from 'next-intl'
 import { useParams } from 'next/navigation'
 import type { Locale } from '@/i18n/config'
+import { useBackToClose } from '@/hooks/useBackToClose'
 
 // Lazy load below-fold components for better performance
 const TicketsSection = dynamic(() => import('@/components/features/tickets/TicketsSection').then(mod => ({ default: mod.TicketsSection })), {
@@ -565,6 +566,9 @@ export function PublicHomepage({ upcomingEvents, calendarEvents }: PublicHomepag
   const [holidaysModalOpen, setHolidaysModalOpen] = useState(false)
   const [isCalendarExpanded, setIsCalendarExpanded] = useState(false)
   const calendarT = useTranslations('calendar')
+  // The phone's Back button closes these instead of closing the app.
+  useBackToClose('calendar', isCalendarExpanded, setIsCalendarExpanded)
+  useBackToClose('holidays', holidaysModalOpen, setHolidaysModalOpen)
 
   useEffect(() => {
     // Load active tickets (all or featured)
