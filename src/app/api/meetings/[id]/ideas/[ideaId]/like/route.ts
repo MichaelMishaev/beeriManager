@@ -9,7 +9,14 @@ import {
   likeRateLimiter,
   newVoterIpLimiter,
 } from '@/lib/meetings/rate-limit'
-import { VOTER_COOKIE, newVoterKey, readVoterKey, voterCookieOptions } from '@/lib/meetings/voter'
+import {
+  VOTER_COOKIE,
+  newVoterKey,
+  readVoterKey,
+  signVoterKey,
+  voterCookieOptions,
+  voterSecret,
+} from '@/lib/meetings/voter'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -42,7 +49,10 @@ export async function PUT(
       return tooMany()
     }
 
-    const existingKey = readVoterKey(req.cookies.get(VOTER_COOKIE)?.value)
+    // Only a cookie this server signed counts. An unsigned or forged one is a
+    // first-time device: it is charged to the new-voter limit and gets a new key.
+    const secret = voterSecret()
+    const existingKey = readVoterKey(req.cookies.get(VOTER_COOKIE)?.value, secret)
     if (!existingKey && !newVoterIpLimiter.hit(ip)) {
       return tooMany()
     }
@@ -51,7 +61,11 @@ export async function PUT(
     // Every response from here on hands a first-time device its voter cookie
     const withVoter = (res: NextResponse): NextResponse => {
       if (!existingKey) {
-        res.cookies.set(VOTER_COOKIE, voterKey, voterCookieOptions(process.env.NODE_ENV === 'production'))
+        res.cookies.set(
+          VOTER_COOKIE,
+          signVoterKey(voterKey, secret),
+          voterCookieOptions(process.env.NODE_ENV === 'production')
+        )
       }
       return res
     }

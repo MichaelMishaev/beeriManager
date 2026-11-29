@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isMeetingOpen, topicSubmissionSchema, type AgendaErrorCode } from '@/lib/meetings/agenda'
-import { VOTER_COOKIE, readVoterKey } from '@/lib/meetings/voter'
+import { VOTER_COOKIE, readVoterKey, voterSecret } from '@/lib/meetings/voter'
 import type { MeetingIdea } from '@/types'
 
 export const dynamic = 'force-dynamic'
@@ -13,6 +13,17 @@ function fail(error: string, code: AgendaErrorCode, status: number, details?: st
     { success: false, error, code, ...(details ? { details } : {}) },
     { status }
   )
+}
+
+// The signed voter key of this device. A missing secret means no key (nothing
+// shows as liked), so the list still loads.
+function currentVoterKey(req: NextRequest): string | null {
+  try {
+    return readVoterKey(req.cookies.get(VOTER_COOKIE)?.value, voterSecret())
+  } catch (error) {
+    console.error('Voter key read error:', error)
+    return null
+  }
 }
 
 export async function GET(
@@ -47,7 +58,7 @@ export async function GET(
 
     const ideaRows: MeetingIdea[] = rows || []
     const ids = ideaRows.map((idea) => idea.id)
-    const voterKey = readVoterKey(req.cookies.get(VOTER_COOKIE)?.value)
+    const voterKey = currentVoterKey(req)
 
     // One query for everything this device liked in this meeting
     const likedIds = new Set<string>()

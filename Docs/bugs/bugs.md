@@ -1,5 +1,16 @@
 # Bugs found + fixed
 
+## 2026-11-29 — Like limits for meeting topics could be bypassed
+- **How found:** automated security review of commits `620955a` and `5edb9c6`, during development, before release. The like endpoint was never deployed and the `meeting_idea_likes` migration is not applied.
+- **Root cause:** voter keys were client-rotatable or forgeable, so they bypassed the like limits. `PUT /api/meetings/[id]/ideas/[ideaId]/like` limited by the `beeri_voter` cookie only: a request without the cookie got a fresh key every time, and any random UUID v4 sent as the cookie was accepted as a known device. Either way a script was never rate limited and could add one like per request. The limiter's cleanup also ran a full scan on every hit once it held more than 5000 keys.
+- **Fix:** per-IP limits, a bounded limiter, and HMAC-signed voter cookies.
+  - Per IP: 120 like requests per minute, and 50 new voter keys per 10 minutes (`likeIpRateLimiter`, `newVoterIpLimiter`, `clientIp` in `src/lib/meetings/rate-limit.ts`).
+  - Limiter: the cleanup scan runs at most once per window, and a hard cap (`maxKeys`, default 10,000) evicts the oldest keys.
+  - Cookie: the value is `<uuid>.<HMAC-SHA256 signature>`, signed with `JWT_SECRET` (`signVoterKey`, `readVoterKey`, `voterSecret` in `src/lib/meetings/voter.ts`). An unsigned or wrongly signed cookie counts as a new device.
+- **Verified:** `tests/unit/meetings/rate-limit.spec.ts` and `tests/unit/meetings/voter.spec.ts` pass; `npm run type-check` and `npm run lint` pass. **Not verified:** neither route was called (local env uses the production database); the wiring of the limits in the route is covered only by reading the code until the planned endpoint check.
+- **Still open:** one address can still get 50 new voter keys per 10 minutes, so 50 extra likes per topic. Limits are per server instance.
+- **Files:** `src/lib/meetings/rate-limit.ts`, `src/lib/meetings/voter.ts`, `src/app/api/meetings/[id]/ideas/[ideaId]/like/route.ts`, `src/app/api/meetings/[id]/ideas/route.ts`.
+
 ## 2026-11-29 — Meeting topics could be submitted without a name
 - **How found:** spec review on 2026-11-29 (meeting topics and likes): the topic form requires a name, but the API did not.
 - **Root cause:** `POST /api/meetings/[id]/ideas` treated `submitter_name` as optional and stored `null` instead of the name whenever `is_anonymous` was true, which was also the default when the field was missing.
