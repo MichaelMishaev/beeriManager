@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { Trash2, Calendar, Users, Copy, Check, FileDown, Lightbulb } from 'lucide-react'
+import { Trash2, Calendar, Users, Copy, Check, FileDown, Lightbulb, ThumbsUp } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,6 +15,8 @@ import {
   AdminPageHeader,
   StatusPill,
 } from '@/components/features/admin'
+import { SortToggle } from '@/components/features/meetings/agenda/SortToggle'
+import { sortIdeas, type AgendaSort } from '@/lib/meetings/agenda'
 // html2canvas and jspdf loaded dynamically in handleExportPDF
 import type { Meeting, MeetingIdea } from '@/types'
 
@@ -32,10 +34,12 @@ const statusTone = {
 
 export default function ManageMeetingPage({ params }: PageProps) {
   const t = useTranslations('admin.records.meetings.detail')
+  const tAgenda = useTranslations('meetingAgenda')
   const locale = useLocale()
   const dateLocale = locale === 'ru' ? ru : he
   const [meeting, setMeeting] = useState<Meeting | null>(null)
   const [ideas, setIdeas] = useState<MeetingIdea[]>([])
+  const [sort, setSort] = useState<AgendaSort>('top')
   const [isLoading, setIsLoading] = useState(true)
   const [copied, setCopied] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
@@ -204,6 +208,9 @@ export default function ManageMeetingPage({ params }: PageProps) {
     discussed: t('statusDiscussed'),
     decided: t('statusDecided'),
   }
+  const visibleIdeas = sortIdeas(ideas, sort)
+  // The exported PDF is always ranked by likes, whatever the on-screen order.
+  const pdfIdeas = sortIdeas(ideas, 'top')
 
   return (
     <div className="space-y-4">
@@ -253,11 +260,19 @@ export default function ManageMeetingPage({ params }: PageProps) {
         </Button>
       )}
 
+      {ideas.length > 0 && (
+        <SortToggle
+          value={sort}
+          onChange={setSort}
+          labels={{ group: tAgenda('list.sortLabel'), new: t('sortNew'), top: t('sortTop') }}
+        />
+      )}
+
       {ideas.length === 0 ? (
         <AdminEmptyState icon={Lightbulb} title={t('noIdeas')} />
       ) : (
         <AdminGroup title={t('ideasTitle', { count: ideas.length })}>
-          {ideas.map((idea, index) => {
+          {visibleIdeas.map((idea, index) => {
             const current: DiscussionStatus = idea.discussion_status ?? 'pending'
             return (
               <div key={idea.id} className="flex items-start gap-2 px-3 py-3">
@@ -281,6 +296,10 @@ export default function ManageMeetingPage({ params }: PageProps) {
                     )}
                     <span>
                       {format(new Date(idea.created_at), 'dd/MM/yyyy HH:mm')}
+                    </span>
+                    <span className="flex items-center gap-1 font-semibold text-[#003153]">
+                      <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('likesCount', { count: idea.likes_count })}
                     </span>
                   </div>
 
@@ -342,10 +361,11 @@ export default function ManageMeetingPage({ params }: PageProps) {
               <th className="border border-gray-300 p-3 text-start">{t('pdf.description')}</th>
               <th className="border border-gray-300 p-3 text-start">{t('pdf.submitter')}</th>
               <th className="border border-gray-300 p-3 text-start">{t('pdf.dateTime')}</th>
+              <th className="border border-gray-300 p-3 text-start">{t('pdf.likes')}</th>
             </tr>
           </thead>
           <tbody>
-            {ideas.map((idea, index) => (
+            {pdfIdeas.map((idea, index) => (
               <tr key={idea.id} className="hover:bg-gray-50">
                 <td className="border border-gray-300 p-3 text-start">{index + 1}</td>
                 <td className="border border-gray-300 p-3 text-start font-semibold">{idea.title}</td>
@@ -356,6 +376,7 @@ export default function ManageMeetingPage({ params }: PageProps) {
                 <td className="border border-gray-300 p-3 text-start">
                   {format(new Date(idea.created_at), 'dd/MM/yyyy HH:mm')}
                 </td>
+                <td className="border border-gray-300 p-3 text-start">{idea.likes_count}</td>
               </tr>
             ))}
           </tbody>
