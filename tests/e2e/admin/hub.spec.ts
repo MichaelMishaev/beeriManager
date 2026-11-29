@@ -16,6 +16,7 @@ const ROWS = [
   { id: 'highlights', path: '/he/admin/highlights' },
   { id: 'tickets', path: '/he/admin/tickets' },
   { id: 'inbox', path: '/he/admin/inbox' },
+  { id: 'meetings', path: '/he/admin/meetings' },
   { id: 'more', path: '/he/admin/more' },
 ] as const
 
@@ -39,11 +40,11 @@ test.afterEach(() => {
 const rowLinks = (page: import('@playwright/test').Page) => page.locator('a[data-testid^="hub-row-"]')
 
 test.describe('Admin hub', () => {
-  test('shows exactly the five rows, in order', async ({ page }) => {
+  test('shows exactly the six rows, in order', async ({ page }) => {
     await mockCounts(page, ZERO_COUNTS)
     await page.goto('/he/admin')
 
-    await expect(rowLinks(page)).toHaveCount(5)
+    await expect(rowLinks(page)).toHaveCount(6)
     const ids = await rowLinks(page).evaluateAll((els) =>
       els.map((el) => el.getAttribute('data-testid'))
     )
@@ -65,7 +66,7 @@ test.describe('Admin hub', () => {
   test('the old clutter is gone: no stats row, quick actions or help dialog', async ({ page }) => {
     await mockCounts(page, ZERO_COUNTS)
     await page.goto('/he/admin')
-    await expect(rowLinks(page)).toHaveCount(5)
+    await expect(rowLinks(page)).toHaveCount(6)
 
     // Old quick actions linked straight to create pages and to pages that never existed
     for (const href of ['/admin/events/new', '/admin/tasks/new', '/admin/protocols/new', '/admin/broadcast', '/admin/reports']) {
@@ -85,12 +86,13 @@ test.describe('Admin hub', () => {
     await mockCountsFail(page)
     await page.goto('/he/admin')
 
-    await expect(rowLinks(page)).toHaveCount(5)
-    // Subtitles for the four count-backed rows are omitted, so no digit appears in them
-    for (const id of ['events', 'highlights', 'tickets', 'inbox']) {
+    await expect(rowLinks(page)).toHaveCount(6)
+    // Subtitles for the five count-backed rows are omitted, so no digit appears in them
+    for (const id of ['events', 'highlights', 'tickets', 'inbox', 'meetings']) {
       await expect(page.getByTestId(`hub-row-${id}`)).not.toContainText(/\d/)
     }
     await expect(page.getByTestId('hub-row-inbox-badge')).toHaveCount(0)
+    await expect(page.getByTestId('hub-row-meetings-badge')).toHaveCount(0)
     // Skeletons are gone (failure is final, not "still loading")
     await expect(page.locator('[data-testid^="hub-row-"] .animate-pulse')).toHaveCount(0)
 
@@ -102,7 +104,7 @@ test.describe('Admin hub', () => {
     const release = await mockCountsHang(page)
     await page.goto('/he/admin')
 
-    await expect(rowLinks(page)).toHaveCount(5)
+    await expect(rowLinks(page)).toHaveCount(6)
     await expect(page.locator('[data-testid="hub-row-events"] .animate-pulse')).toBeVisible()
 
     await page.getByTestId('hub-row-tickets').click()
@@ -116,6 +118,7 @@ test.describe('Admin hub', () => {
       highlights: { active: 5 },
       tickets: { active: 4 },
       inbox: { feedback: 2, ideas: 6, survey: 9 },
+      meetings: { open: 1, newTopics: 11 },
     })
     await page.goto('/he/admin')
 
@@ -132,6 +135,26 @@ test.describe('Admin hub', () => {
     await expect(page.getByTestId('hub-row-inbox-badge')).toHaveText('8')
     // The bar's inbox dot agrees
     await expect(page.getByTestId('admin-bar-inbox-dot')).toBeVisible()
+
+    // Meeting topics: open lists and new topics, badge = new topics in open lists
+    const meetings = page.getByTestId('hub-row-meetings')
+    await expect(meetings).toContainText('רשימה פתוחה אחת')
+    await expect(meetings).toContainText('11 נושאים חדשים')
+    await expect(page.getByTestId('hub-row-meetings-badge')).toHaveText('11')
+  })
+
+  test('meetings badge is hidden when no open list has new topics', async ({ page }) => {
+    await mockCounts(page, { ...ZERO_COUNTS, meetings: { open: 2, newTopics: 0 } })
+    await page.goto('/he/admin')
+    await expect(page.getByTestId('hub-row-meetings')).toContainText('2 רשימות פתוחות')
+    await expect(page.getByTestId('hub-row-meetings-badge')).toHaveCount(0)
+  })
+
+  test('meetings row is no longer inside the more page', async ({ page }) => {
+    await mockCounts(page, ZERO_COUNTS)
+    await page.goto('/he/admin/more')
+    await expect(page.getByTestId('more-row-tasks')).toBeVisible(NAV)
+    await expect(page.getByTestId('more-row-meetings')).toHaveCount(0)
   })
 
   test('drafts are omitted from the events subtitle when there are none', async ({ page }) => {
@@ -155,10 +178,10 @@ test.describe('Admin hub', () => {
     await expect(page.getByTestId('admin-bar-inbox-dot')).toHaveCount(0)
   })
 
-  test('Russian: same five rows, LTR', async ({ page }) => {
+  test('Russian: same six rows, LTR', async ({ page }) => {
     await mockCounts(page, ZERO_COUNTS)
     await page.goto('/ru/admin')
-    await expect(rowLinks(page)).toHaveCount(5)
+    await expect(rowLinks(page)).toHaveCount(6)
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
     await page.getByTestId('hub-row-inbox').click()
     await expect(page).toHaveURL(/\/ru\/admin\/inbox$/, NAV)

@@ -1173,6 +1173,10 @@
       "more": {
         "title": "כלים נוספים",
         "subtitle": "משימות, הודעות דחופות, פרוטוקולים ועוד"
+      },
+      "meetings": {
+        "title": "נושאים לפגישות",
+        "summary": "{open, plural, one {רשימה פתוחה אחת} other {# רשימות פתוחות}} · {newTopics, plural, one {נושא חדש אחד} other {# נושאים חדשים}}"
       }
     },
     "more": {

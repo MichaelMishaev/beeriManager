@@ -1,6 +1,6 @@
 'use client'
 
-import { Calendar, MessageSquare, MoreHorizontal, Sparkles, Ticket } from 'lucide-react'
+import { Calendar, MessageSquare, MoreHorizontal, Sparkles, Ticket, UsersRound } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { AdminGroup, AdminPageHeader, AdminRow } from '@/components/features/admin'
 import { useAdminCounts } from '@/hooks/useAdminCounts'
@@ -38,6 +38,10 @@ export default function AdminHubPage() {
         ideas: counts.inbox.ideas,
         survey: counts.inbox.survey,
       })
+    : undefined
+
+  const meetingsText = counts
+    ? t('meetings.summary', { open: counts.meetings.open, newTopics: counts.meetings.newTopics })
     : undefined
 
   return (
@@ -80,6 +84,15 @@ export default function AdminHubPage() {
           title={t('inbox.title')}
           subtitle={subtitle(inboxText)}
           badge={counts ? counts.inbox.feedback + counts.inbox.ideas : undefined}
+        />
+        <AdminRow
+          href="/admin/meetings"
+          testId="hub-row-meetings"
+          icon={UsersRound}
+          iconClassName="bg-[#003153]/10 text-[#003153]"
+          title={t('meetings.title')}
+          subtitle={subtitle(meetingsText)}
+          badge={counts ? counts.meetings.newTopics : undefined}
         />
       </AdminGroup>
 

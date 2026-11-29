@@ -15,7 +15,6 @@ import {
   Store,
   Tags,
   Users,
-  UsersRound,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -37,7 +36,6 @@ const groups: ToolGroup[] = [
     key: 'work',
     tools: [
       { key: 'tasks', href: '/admin/tasks', icon: CheckSquare },
-      { key: 'meetings', href: '/admin/meetings', icon: UsersRound },
       { key: 'protocols', href: '/admin/protocols/new', icon: FileText },
       { key: 'issuesNew', href: '/admin/issues/new', icon: AlertTriangle },
       { key: 'issuesStats', href: '/admin/issues/stats', icon: BarChart3 },

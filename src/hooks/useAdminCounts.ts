@@ -7,6 +7,8 @@ export type AdminCounts = {
   highlights: { active: number }
   tickets: { active: number }
   inbox: { feedback: number; ideas: number; survey: number }
+  // Meeting topic lists: open lists, and topics still "חדש" in those open lists
+  meetings: { open: number; newTopics: number }
 }
 
 // The bottom bar and the hub both ask for counts on the same page load.

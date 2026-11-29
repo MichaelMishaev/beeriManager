@@ -20,6 +20,7 @@ export type CountsPayload = {
   highlights: { active: number }
   tickets: { active: number }
   inbox: { feedback: number; ideas: number; survey: number }
+  meetings: { open: number; newTopics: number }
 }
 
 export const ZERO_COUNTS: CountsPayload = {
@@ -27,6 +28,7 @@ export const ZERO_COUNTS: CountsPayload = {
   highlights: { active: 0 },
   tickets: { active: 0 },
   inbox: { feedback: 0, ideas: 0, survey: 0 },
+  meetings: { open: 0, newTopics: 0 },
 }
 
 export const COUNTS_URL = /\/api\/dashboard\/admin-counts/

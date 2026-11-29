@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     // Event tabs (spec): upcoming = published/ongoing starting today or later;
     // drafts = status draft. A start date before today is "past" whatever the status,
     // so past drafts are not counted. Cancelled never counts. Archived events are excluded.
-    const [upcoming, drafts, highlights, tickets, feedback, ideas, survey] = await Promise.all([
+    const [upcoming, drafts, highlights, tickets, feedback, ideas, survey, openMeetings, newTopics] = await Promise.all([
       supabase
         .from('events')
         .select('id', { count: 'exact', head: true })
@@ -69,9 +69,21 @@ export async function GET(req: NextRequest) {
         // Same filters as the survey list (/api/surveys/skills), so the numbers agree
         .eq('school_id', DEFAULT_SCHOOL_ID)
         .is('deleted_at', null),
+      // Same "open" rule as the public page (isMeetingOpen): is_open and status open
+      supabase
+        .from('meetings')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_open', true)
+        .eq('status', 'open'),
+      supabase
+        .from('meeting_ideas')
+        .select('id, meetings!inner(id)', { count: 'exact', head: true })
+        .eq('discussion_status', 'pending')
+        .eq('meetings.is_open', true)
+        .eq('meetings.status', 'open'),
     ])
 
-    const failed = [upcoming, drafts, highlights, tickets, feedback, ideas, survey].find(
+    const failed = [upcoming, drafts, highlights, tickets, feedback, ideas, survey, openMeetings, newTopics].find(
       (r) => r.error
     )
     if (failed?.error) {
@@ -91,6 +103,10 @@ export async function GET(req: NextRequest) {
         feedback: feedback.count ?? 0,
         ideas: ideas.count ?? 0,
         survey: survey.count ?? 0,
+      },
+      meetings: {
+        open: openMeetings.count ?? 0,
+        newTopics: newTopics.count ?? 0,
       },
     }
 

@@ -8,7 +8,7 @@ The admin side is built around four jobs: events, the homepage highlights carous
 
 | Route | What it is |
 |---|---|
-| `/admin` | Hub: five rows (`hub-row-events`, `-highlights`, `-tickets`, `-inbox`, `-more`) with live status lines |
+| `/admin` | Hub: six rows (`hub-row-events`, `-highlights`, `-tickets`, `-inbox`, `-meetings`, `-more`) with live status lines. `-meetings` (meeting topic lists) moved out of the more page on 2026-11-29; its badge counts topics still "חדש" in open lists |
 | `/admin/events` | Events list with tabs and a "+" button (new) |
 | `/admin/events/new`, `/admin/events/[id]/edit` | Existing forms; after saving the owner lands on `/admin/events` |
 | `/admin/highlights`, `/admin/tickets` | Restyled lists and editors |
