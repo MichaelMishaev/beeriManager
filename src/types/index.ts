@@ -628,6 +628,8 @@ export interface Meeting {
   version: number
 }
 
+export type DiscussionStatus = 'pending' | 'discussed' | 'decided'
+
 export interface MeetingIdea {
   id: string
   meeting_id: string
@@ -641,7 +643,11 @@ export interface MeetingIdea {
   is_anonymous: boolean
 
   // Discussion status (set by admin during meeting)
-  discussion_status: 'pending' | 'discussed' | 'decided'
+  discussion_status: DiscussionStatus
+
+  // Likes ("גם לי חשוב")
+  likes_count: number
+  liked_by_me?: boolean
 
   // Locale
   submission_locale: string
