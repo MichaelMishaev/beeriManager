@@ -8,11 +8,13 @@ import { signAdminToken } from '../e2e/meetings/fixtures'
 // this file is skipped unless ALLOW_PROD_WRITE_TESTS=1 is set, and that is only
 // done with the user's explicit OK.
 //
-// Everything it creates hangs off one meeting (`test-likes-<timestamp>`), which
-// afterAll deletes by its exact id; the cascade removes its ideas and likes.
+// Everything it creates hangs off one meeting (`test-likes-<timestamp>`). Its id
+// is generated here, before the insert, so afterAll can always delete it by that
+// exact id; the cascade removes its ideas and likes.
 
 const ALLOWED = process.env.ALLOW_PROD_WRITE_TESTS === '1'
 const FALLBACK_BASE_URL = 'http://localhost:4500'
+const RLS_DENIED = '42501'
 
 test.skip(!ALLOWED, 'writes to the production DB — needs ALLOW_PROD_WRITE_TESTS=1 and user OK')
 
@@ -20,6 +22,7 @@ test.describe.configure({ mode: 'serial' })
 
 let service: SupabaseClient | null = null
 let meetingId: string | null = null
+let meetingInserted = false
 let ideaId: string | null = null
 let deviceA: APIRequestContext | null = null
 let deviceB: APIRequestContext | null = null
@@ -67,8 +70,11 @@ async function readIdea(): Promise<{ discussion_status: string; likes_count: num
 test.beforeAll(async () => {
   // Second line of defence: never touch the database without the gate.
   if (!ALLOWED) return
+  // One meeting per run: a run without --project must not create one per project.
+  test.skip(test.info().project.name !== 'chromium', 'run once, on chromium only')
 
-  loadEnvConfig(process.cwd())
+  // dev mode, so it reads the same env files as `next dev`
+  loadEnvConfig(process.cwd(), true)
   service = createClient(
     requireEnv('NEXT_PUBLIC_SUPABASE_URL'),
     requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
@@ -78,29 +84,41 @@ test.beforeAll(async () => {
   deviceA = await newDevice()
   deviceB = await newDevice()
 
-  const { data, error } = await service
-    .from('meetings')
-    .insert({
-      title: `test-likes-${Date.now()}`,
-      is_open: true,
-      status: 'open',
-      meeting_date: new Date().toISOString(),
-    })
-    .select('id')
-    .single()
+  // The id is fixed before the insert: even if the response is lost or this
+  // hook times out, afterAll knows exactly which row to delete.
+  meetingId = crypto.randomUUID()
+  const { error } = await service.from('meetings').insert({
+    id: meetingId,
+    title: `test-likes-${Date.now()}`,
+    is_open: true,
+    status: 'open',
+    meeting_date: new Date().toISOString(),
+  })
 
   expect(error).toBeNull()
-  meetingId = (data as { id: string }).id
+  meetingInserted = true
 })
 
 test.afterAll(async () => {
-  await deviceA?.dispose()
-  await deviceB?.dispose()
-
-  // Exact id only. Ideas and likes go with the meeting through ON DELETE CASCADE.
-  if (!ALLOWED || !service || !meetingId) return
-  const { error } = await service.from('meetings').delete().eq('id', meetingId)
-  expect(error).toBeNull()
+  try {
+    // The delete comes first. Exact id only; ideas and likes go with the
+    // meeting through ON DELETE CASCADE.
+    if (ALLOWED && service && meetingId) {
+      const { data, error } = await service
+        .from('meetings')
+        .delete()
+        .eq('id', meetingId)
+        .select('id')
+      expect(error).toBeNull()
+      if (meetingInserted) expect(data ?? []).toHaveLength(1)
+    }
+  } finally {
+    try {
+      await deviceA?.dispose()
+    } finally {
+      await deviceB?.dispose()
+    }
+  }
 })
 
 test('post without a name is rejected', async () => {
@@ -223,18 +241,37 @@ test('anon key cannot write meeting tables', async () => {
   )
   const id = need(ideaId, 'ideaId')
 
+  const meeting = need(meetingId, 'meetingId')
+
+  // Reads: these rows exist (one meeting, one idea, two likes), and with no
+  // policies the anon key must see none of them.
+  const reads = [
+    await anon.from('meetings').select('id').eq('id', meeting),
+    await anon.from('meeting_ideas').select('id').eq('id', id),
+    await anon.from('meeting_idea_likes').select('id').eq('idea_id', id),
+    await anon.from('meetings').select('id').limit(1),
+    await anon.from('meeting_ideas').select('id').limit(1),
+    await anon.from('meeting_idea_likes').select('id').limit(1),
+  ]
+  for (const read of reads) {
+    if (read.error) expect(read.error.code).toBe(RLS_DENIED)
+    expect(read.data ?? []).toHaveLength(0)
+  }
+
   // The idea is 'decided' from the previous test, so a successful write would show.
   const update = await anon
     .from('meeting_ideas')
     .update({ discussion_status: 'pending' })
     .eq('id', id)
     .select('id')
+  if (update.error) expect(update.error.code).toBe(RLS_DENIED)
   expect(update.data ?? []).toHaveLength(0)
 
+  // Refused by row level security, not by some unrelated failure
   const insert = await anon
     .from('meeting_idea_likes')
     .insert({ idea_id: id, voter_key: `test-anon-${Date.now()}` })
-  expect(insert.error).not.toBeNull()
+  expect(insert.error?.code).toBe(RLS_DENIED)
 
   const row = await readIdea()
   expect(row.discussion_status).toBe('decided')

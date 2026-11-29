@@ -162,7 +162,8 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
 // Builds the same `auth-token` value the login route issues. Returns null when
 // the secret is not configured. The secret and the token are never logged.
 export async function signAdminToken(): Promise<string | null> {
-  loadEnvConfig(process.cwd())
+  // dev mode, so it reads the same env files as `next dev`
+  loadEnvConfig(process.cwd(), true)
   const secret = process.env.JWT_SECRET
   if (!secret) return null
 
