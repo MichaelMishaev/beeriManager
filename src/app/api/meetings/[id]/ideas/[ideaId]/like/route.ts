@@ -3,7 +3,12 @@ import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { verifyJWT } from '@/lib/auth/jwt'
 import { canLike, isMeetingOpen, type AgendaErrorCode } from '@/lib/meetings/agenda'
-import { likeRateLimiter } from '@/lib/meetings/rate-limit'
+import {
+  clientIp,
+  likeIpRateLimiter,
+  likeRateLimiter,
+  newVoterIpLimiter,
+} from '@/lib/meetings/rate-limit'
 import { VOTER_COOKIE, newVoterKey, readVoterKey, voterCookieOptions } from '@/lib/meetings/voter'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +33,19 @@ export async function PUT(
       return fail('מנהל לא יכול לסמן ״גם לי חשוב״', 'admin_cannot_like', 403)
     }
 
+    const tooMany = () => fail('יותר מדי לחיצות, נסו שוב בעוד רגע', 'rate_limited', 429)
+
+    // Per-address limits come first, so dropping the cookie doesn't reset them.
+    // A blocked request is never issued a voter key.
+    const ip = clientIp(req.headers, req.ip)
+    if (!likeIpRateLimiter.hit(ip)) {
+      return tooMany()
+    }
+
     const existingKey = readVoterKey(req.cookies.get(VOTER_COOKIE)?.value)
+    if (!existingKey && !newVoterIpLimiter.hit(ip)) {
+      return tooMany()
+    }
     const voterKey = existingKey ?? newVoterKey()
 
     // Every response from here on hands a first-time device its voter cookie
@@ -40,7 +57,7 @@ export async function PUT(
     }
 
     if (!likeRateLimiter.hit(voterKey)) {
-      return withVoter(fail('יותר מדי לחיצות, נסו שוב בעוד רגע', 'rate_limited', 429))
+      return withVoter(tooMany())
     }
 
     const { id: meetingId, ideaId } = params
