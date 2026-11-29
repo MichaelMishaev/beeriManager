@@ -205,8 +205,8 @@ Page parts, in `src/components/features/meetings/agenda/`:
 |---|---|
 | `AgendaHeader.tsx` | The navy banner (`div role="banner"`): eyebrow, share button (parent only), title, date, countdown chip, live dot; plus the compact bar, shown by an IntersectionObserver sentinel (no scroll listener). The compact bar's title is `aria-hidden`: the `h1` already says it. |
 | `AgendaToolbar.tsx` | The sticky row: sort chip, filter chips with counts (group "סינון לפי סטטוס"), and the ⓘ button that opens the status meanings in a `Collapse` under the row. |
-| `AgendaStates.tsx` | `AgendaSkeleton` (first load) and `AgendaMessage` (not found / load error, with a back button). |
-| `BackButton.tsx` | The back button in the banner, the compact bar and `AgendaMessage` (see behaviour rules). |
+| `AgendaStates.tsx` | `AgendaSkeleton` (first load) and `AgendaMessage` (not found / load error), both with a back button. |
+| `BackButton.tsx` | The back button in the banner, the compact bar, the skeleton and `AgendaMessage` (see behaviour rules). |
 | `useStatusFilter.ts` | The status filter for both views: `filter`, `visibleIdeas`, `counts`, and `keep(id)` (see behaviour rules). |
 | `TopicCard.tsx` | One card: a two-column grid, vote box (or admin stat) on the inline-start side, body beside it, then full-width status control and reply. |
 | `TopicForm.tsx` | The composer: one line until the topic field is focused, then the whole form. A tap anywhere on the collapsed row (padding and pen badge included) focuses the field. `variant` is `parent` or `admin`. |

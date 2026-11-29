@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { BackButton } from './BackButton'
 import { MeetingDate } from './MeetingDate'
 import { COMPACT_BAR, DUR, EASE_OUT } from './motion'
-import { FOCUS_RING_ON_DARK } from './ui/styles'
+import { FOCUS_RING_ON_DARK, HEADER_BACK } from './ui/styles'
 
 interface Props {
   title: string
@@ -60,13 +60,7 @@ export function AgendaHeader({ title, meetingDate, variant, backHref, onShare }:
         <div className="mx-auto max-w-xl px-[18px]">
           <div className="flex min-h-[44px] items-center justify-between gap-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <BackButton
-                fallbackHref={backHref}
-                className={cn(
-                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.12] transition-transform duration-150 active:scale-[0.92]',
-                  HEADER_RING
-                )}
-              />
+              <BackButton fallbackHref={backHref} className={HEADER_BACK} />
               {variant === 'admin' ? (
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ag-gold">
                   <Lock aria-hidden="true" className="h-[13px] w-[13px] shrink-0" />

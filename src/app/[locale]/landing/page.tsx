@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Link as LocaleLink } from '@/i18n/navigation'
 import { useState, useEffect } from 'react'
 import {
   CheckSquare,
@@ -186,8 +187,8 @@ export default function LandingPage() {
       }`}>
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
-            {/* Logo */}
-            <div className="flex items-center gap-3">
+            {/* Logo: the way back to the parents' home page */}
+            <LocaleLink href="/" className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#FFD659] to-[#FFB020] flex items-center justify-center shadow-lg shadow-[#FFD659]/20">
                 <GraduationCap className="w-6 h-6 text-[#0a0b1a]" strokeWidth={2.5} />
               </div>
@@ -195,7 +196,7 @@ export default function LandingPage() {
                 <h1 className="text-lg font-black text-white tracking-tight">בית ספר בארי</h1>
                 <p className="text-xs text-[#FFD659] font-semibold">נתניה</p>
               </div>
-            </div>
+            </LocaleLink>
 
             {/* Desktop Menu */}
             <div className="hidden md:flex items-center gap-8">

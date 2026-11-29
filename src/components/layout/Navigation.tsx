@@ -97,6 +97,10 @@ export function Navigation() {
 
   const items = isAuthenticated ? navItems.committee : []
 
+  // The landing page has its own top bar. With both, one is drawn over the
+  // other and neither the logo nor the menu can be reached.
+  if (/^\/[a-z]{2}\/landing\/?$/.test(pathname)) return null
+
   return (
     <nav className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container mx-auto px-4">

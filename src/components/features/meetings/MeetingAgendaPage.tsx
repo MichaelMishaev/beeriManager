@@ -116,12 +116,13 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
   const ignore = useCallback(() => undefined, [])
 
   if (!meeting) {
-    if (agenda.loadState === 'loading') return <AgendaSkeleton />
-    const missing = agenda.loadState === 'not_found'
-    // A missing meeting has no admin page of its own: the list is the way out.
+    if (agenda.loadState === 'loading') {
+      return <AgendaSkeleton backHref={isAdmin ? `/admin/meetings/${meetingId}` : '/'} />
+    }
+    // A meeting that did not load may have no admin page: the list is the way out.
     return (
       <AgendaMessage
-        kind={missing ? 'not_found' : 'error'}
+        kind={agenda.loadState === 'not_found' ? 'not_found' : 'error'}
         backHref={isAdmin ? '/admin/meetings' : '/'}
       />
     )

@@ -69,6 +69,7 @@ test.describe('Meeting topics page — header and page states', () => {
     await page.goto(`/he/meetings/${MEETING_ID}`)
 
     await expect(page.getByTestId('agenda-skeleton')).toBeVisible({ timeout: 20000 })
+    await expect(page.getByTestId('agenda-skeleton').getByRole('button', { name: 'חזרה', exact: true })).toBeVisible()
     await expect(cards(page).first()).toBeVisible({ timeout: 20000 })
     await expect(page.getByTestId('agenda-skeleton')).toHaveCount(0)
   })
