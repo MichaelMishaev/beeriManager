@@ -2559,9 +2559,9 @@
           "noIdeas": "עדיין לא נשלחו רעיונות",
           "anonymous": "אנונימי",
           "submittedBy": "נשלח על ידי: {name}",
-          "statusPending": "ממתין",
-          "statusDiscussed": "נדון",
-          "statusDecided": "הוחלט",
+          "statusPending": "חדש",
+          "statusDiscussed": "בטיפול",
+          "statusDecided": "טופל",
           "deleteIdea": "מחק רעיון",
           "pdf": {
             "fileSuffix": "רעיונות",
@@ -2572,8 +2572,12 @@
             "title": "כותרת",
             "description": "תיאור",
             "submitter": "שם השולח",
-            "dateTime": "תאריך ושעה"
-          }
+            "dateTime": "תאריך ושעה",
+            "likes": "גם לי חשוב"
+          },
+          "likesCount": "{count, plural, one {הורה אחד} other {# הורים}}",
+          "sortNew": "חדשים",
+          "sortTop": "הכי חשובים"
         }
       },
       "protocols": {
@@ -3091,6 +3095,83 @@
         "submitUpdate": "עדכן כרטיס",
         "submitCreate": "צור כרטיס"
       }
+    }
+  },
+  "meetingAgenda": {
+    "header": {
+      "committee": "ועד ההורים",
+      "share": "שיתוף בוואטסאפ",
+      "adminBadge": "מחובר כמנהל"
+    },
+    "form": {
+      "nameLabel": "השם שלך",
+      "namePlaceholder": "שם פרטי ושם משפחה",
+      "sendingAs": "שולח/ת בשם {name}",
+      "changeName": "שינוי",
+      "topicLabel": "מה תרצו להעלות?",
+      "topicPlaceholder": "לדוגמה: מתי יתקנו את המזגנים בכיתות ה׳?",
+      "charsLeft": "{count, plural, one {נשאר תו אחד} other {נשארו # תווים}}",
+      "charsLimit": "הגעת ל-200 תווים",
+      "submit": "שליחה",
+      "submitting": "שולח…",
+      "privacy": "השם והנושא גלויים לכל מי שקיבל את הקישור",
+      "sent": "נשלח, תודה! הנושא שלך מופיע ראשון ברשימה",
+      "errorName": "צריך למלא שם",
+      "errorTopicEmpty": "צריך לכתוב נושא או שאלה",
+      "errorTopicShort": "קצר מדי, צריך לפחות 2 תווים",
+      "errorSubmit": "שגיאה בשליחה, נסו שוב",
+      "closedTitle": "הרשימה סגורה לנושאים חדשים",
+      "closedBody": "אפשר להמשיך לעקוב כאן אחרי הסטטוס",
+      "addTopicRow": "הוספת נושא"
+    },
+    "list": {
+      "title": "כל הנושאים · {count}",
+      "autoRefresh": "מתעדכן אוטומטית",
+      "sortLabel": "סדר הרשימה",
+      "sortNew": "חדשים",
+      "sortTop": "הכי חשובים",
+      "likeHint": "לחצו ״גם לי חשוב״ על נושאים שחשובים גם לכם",
+      "empty": "עדיין אין נושאים. אפשר להיות הראשונים!",
+      "emptyFilter": "אין כרגע נושאים בסטטוס הזה",
+      "mine": "שלך",
+      "loading": "טוען…",
+      "loadError": "שגיאה בטעינת הנושאים",
+      "notFound": "הרשימה לא נמצאה",
+      "writeTopic": "כתיבת נושא"
+    },
+    "status": {
+      "pending": "חדש",
+      "discussed": "בטיפול",
+      "decided": "טופל"
+    },
+    "statusMeaning": {
+      "pending": "התקבל",
+      "discussed": "הוועד מטפל",
+      "decided": "נסגר"
+    },
+    "like": {
+      "button": "גם לי חשוב",
+      "count": "{count, plural, one {הורה אחד} other {# הורים}}",
+      "ariaLike": "גם לי חשוב ({countText})",
+      "ariaUnlike": "ביטול ״גם לי חשוב״ ({countText})",
+      "ariaClosed": "הנושא נסגר ({countText})",
+      "error": "לא הצלחנו לשמור, נסו שוב",
+      "tooFast": "יותר מדי לחיצות, נסו שוב בעוד רגע"
+    },
+    "admin": {
+      "filterLabel": "סינון לפי סטטוס",
+      "filterAll": "הכול",
+      "statusGroup": "סטטוס",
+      "rank": "מקום {rank}",
+      "statusChanged": "הסטטוס שונה ל״{status}״",
+      "undo": "ביטול",
+      "statusError": "שגיאה בעדכון הסטטוס",
+      "shareWhatsApp": "שליחת הקישור בוואטסאפ",
+      "copy": "העתקה",
+      "copied": "הועתק"
+    },
+    "share": {
+      "text": "אפשר להוסיף כאן נושאים ולסמן ״גם לי חשוב״ על מה שחשוב לכם:"
     }
   }
 }

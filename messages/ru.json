@@ -2512,9 +2512,9 @@
           "noIdeas": "Идеи пока не отправлены",
           "anonymous": "Анонимно",
           "submittedBy": "Отправил(а): {name}",
-          "statusPending": "Ожидает",
-          "statusDiscussed": "Обсуждена",
-          "statusDecided": "Решено",
+          "statusPending": "Новая",
+          "statusDiscussed": "В работе",
+          "statusDecided": "Решена",
           "deleteIdea": "Удалить идею",
           "pdf": {
             "fileSuffix": "идеи",
@@ -2525,8 +2525,12 @@
             "title": "Название",
             "description": "Описание",
             "submitter": "Имя отправителя",
-            "dateTime": "Дата и время"
-          }
+            "dateTime": "Дата и время",
+            "likes": "Мне тоже важно"
+          },
+          "likesCount": "{count, plural, one {# родитель} few {# родителя} many {# родителей} other {# родителя}}",
+          "sortNew": "Новые",
+          "sortTop": "Самые важные"
         }
       },
       "protocols": {
@@ -3044,6 +3048,83 @@
         "submitUpdate": "Обновить билет",
         "submitCreate": "Создать билет"
       }
+    }
+  },
+  "meetingAgenda": {
+    "header": {
+      "committee": "Родительский комитет",
+      "share": "Поделиться в WhatsApp",
+      "adminBadge": "Вы вошли как администратор"
+    },
+    "form": {
+      "nameLabel": "Ваше имя",
+      "namePlaceholder": "Имя и фамилия",
+      "sendingAs": "Отправляете как {name}",
+      "changeName": "Изменить",
+      "topicLabel": "Что вы хотите поднять?",
+      "topicPlaceholder": "Например: когда починят кондиционеры в 5-х классах?",
+      "charsLeft": "{count, plural, one {Остался # символ} few {Осталось # символа} many {Осталось # символов} other {Осталось # символа}}",
+      "charsLimit": "Достигнут предел в 200 символов",
+      "submit": "Отправить",
+      "submitting": "Отправка…",
+      "privacy": "Имя и тема видны всем, у кого есть ссылка",
+      "sent": "Отправлено, спасибо! Ваша тема — первая в списке",
+      "errorName": "Нужно указать имя",
+      "errorTopicEmpty": "Нужно написать тему или вопрос",
+      "errorTopicShort": "Слишком коротко, нужно минимум 2 символа",
+      "errorSubmit": "Ошибка отправки, попробуйте ещё раз",
+      "closedTitle": "Список закрыт для новых тем",
+      "closedBody": "Здесь можно следить за статусом",
+      "addTopicRow": "Добавить тему"
+    },
+    "list": {
+      "title": "Все темы · {count}",
+      "autoRefresh": "Обновляется автоматически",
+      "sortLabel": "Порядок списка",
+      "sortNew": "Новые",
+      "sortTop": "Самые важные",
+      "likeHint": "Нажмите «Мне тоже важно» на темах, которые важны и вам",
+      "empty": "Тем пока нет. Будьте первыми!",
+      "emptyFilter": "Сейчас нет тем с этим статусом",
+      "mine": "Ваша",
+      "loading": "Загрузка…",
+      "loadError": "Ошибка загрузки тем",
+      "notFound": "Список не найден",
+      "writeTopic": "Написать тему"
+    },
+    "status": {
+      "pending": "Новая",
+      "discussed": "В работе",
+      "decided": "Решена"
+    },
+    "statusMeaning": {
+      "pending": "получена",
+      "discussed": "комитет занимается",
+      "decided": "закрыта"
+    },
+    "like": {
+      "button": "Мне тоже важно",
+      "count": "{count, plural, one {# родитель} few {# родителя} many {# родителей} other {# родителя}}",
+      "ariaLike": "Мне тоже важно ({countText})",
+      "ariaUnlike": "Убрать «Мне тоже важно» ({countText})",
+      "ariaClosed": "Тема закрыта ({countText})",
+      "error": "Не удалось сохранить, попробуйте ещё раз",
+      "tooFast": "Слишком много нажатий, попробуйте чуть позже"
+    },
+    "admin": {
+      "filterLabel": "Фильтр по статусу",
+      "filterAll": "Все",
+      "statusGroup": "Статус",
+      "rank": "Место {rank}",
+      "statusChanged": "Статус изменён на «{status}»",
+      "undo": "Отменить",
+      "statusError": "Ошибка обновления статуса",
+      "shareWhatsApp": "Отправить ссылку в WhatsApp",
+      "copy": "Копировать",
+      "copied": "Скопировано"
+    },
+    "share": {
+      "text": "Здесь можно добавить темы и отметить «Мне тоже важно»:"
     }
   }
 }

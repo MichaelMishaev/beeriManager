@@ -1,0 +1,89 @@
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'fs'
+import { join } from 'path'
+
+type Messages = { [key: string]: string | Messages }
+
+function load(locale: 'he' | 'ru'): Messages {
+  return JSON.parse(readFileSync(join(process.cwd(), 'messages', `${locale}.json`), 'utf8')) as Messages
+}
+
+function at(root: Messages, path: string): string | Messages | undefined {
+  let node: string | Messages | undefined = root
+  for (const part of path.split('.')) {
+    if (node === undefined || typeof node === 'string') return undefined
+    node = node[part]
+  }
+  return node
+}
+
+function flatten(node: string | Messages | undefined, prefix = ''): Record<string, string> {
+  if (node === undefined) return {}
+  if (typeof node === 'string') return { [prefix]: node }
+  return Object.entries(node).reduce<Record<string, string>>(
+    (acc, [key, value]) => ({ ...acc, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+    {}
+  )
+}
+
+const DETAIL = 'admin.records.meetings.detail'
+
+// Keys Tasks 6-8 read. Listed here so a rename in one file cannot slip through.
+const AGENDA_KEYS = [
+  'header.committee', 'header.share', 'header.adminBadge',
+  'form.nameLabel', 'form.namePlaceholder', 'form.sendingAs', 'form.changeName',
+  'form.topicLabel', 'form.topicPlaceholder', 'form.charsLeft', 'form.charsLimit',
+  'form.submit', 'form.submitting', 'form.privacy', 'form.sent',
+  'form.errorName', 'form.errorTopicEmpty', 'form.errorTopicShort', 'form.errorSubmit',
+  'form.closedTitle', 'form.closedBody', 'form.addTopicRow',
+  'list.title', 'list.autoRefresh', 'list.sortLabel', 'list.sortNew', 'list.sortTop',
+  'list.likeHint', 'list.empty', 'list.emptyFilter', 'list.mine',
+  'list.loading', 'list.loadError', 'list.notFound', 'list.writeTopic',
+  'status.pending', 'status.discussed', 'status.decided',
+  'statusMeaning.pending', 'statusMeaning.discussed', 'statusMeaning.decided',
+  'like.button', 'like.count', 'like.ariaLike', 'like.ariaUnlike', 'like.ariaClosed',
+  'like.error', 'like.tooFast',
+  'admin.filterLabel', 'admin.filterAll', 'admin.statusGroup', 'admin.rank',
+  'admin.statusChanged', 'admin.undo', 'admin.statusError',
+  'admin.shareWhatsApp', 'admin.copy', 'admin.copied',
+  'share.text',
+]
+
+test.describe('meeting agenda translations', () => {
+  test('meetingAgenda keys match in he and ru and statuses are relabelled', () => {
+    const he = load('he')
+    const ru = load('ru')
+
+    const heAgenda = flatten(at(he, 'meetingAgenda'))
+    const ruAgenda = flatten(at(ru, 'meetingAgenda'))
+
+    expect(Object.keys(heAgenda).sort()).toEqual([...AGENDA_KEYS].sort())
+    expect(Object.keys(ruAgenda).sort()).toEqual(Object.keys(heAgenda).sort())
+    for (const [key, value] of [...Object.entries(heAgenda), ...Object.entries(ruAgenda)]) {
+      expect(value.trim(), `meetingAgenda.${key} is empty`).not.toBe('')
+    }
+
+    expect(at(he, `${DETAIL}.statusPending`)).toBe('חדש')
+    expect(at(he, `${DETAIL}.statusDiscussed`)).toBe('בטיפול')
+    expect(at(he, `${DETAIL}.statusDecided`)).toBe('טופל')
+    expect(at(ru, `${DETAIL}.statusPending`)).toBe('Новая')
+    expect(at(ru, `${DETAIL}.statusDiscussed`)).toBe('В работе')
+    expect(at(ru, `${DETAIL}.statusDecided`)).toBe('Решена')
+
+    // the public page and the admin page must show the same labels
+    for (const messages of [he, ru]) {
+      expect(at(messages, 'meetingAgenda.status.pending')).toBe(at(messages, `${DETAIL}.statusPending`))
+      expect(at(messages, 'meetingAgenda.status.discussed')).toBe(at(messages, `${DETAIL}.statusDiscussed`))
+      expect(at(messages, 'meetingAgenda.status.decided')).toBe(at(messages, `${DETAIL}.statusDecided`))
+
+      for (const key of ['likesCount', 'sortNew', 'sortTop', 'pdf.likes']) {
+        const value = at(messages, `${DETAIL}.${key}`)
+        expect(typeof value, `${DETAIL}.${key} is missing`).toBe('string')
+        expect((value as string).trim()).not.toBe('')
+      }
+      expect(at(messages, `${DETAIL}.likesCount`)).toBe(at(messages, 'meetingAgenda.like.count'))
+      expect(at(messages, `${DETAIL}.sortNew`)).toBe(at(messages, 'meetingAgenda.list.sortNew'))
+      expect(at(messages, `${DETAIL}.sortTop`)).toBe(at(messages, 'meetingAgenda.list.sortTop'))
+    }
+  })
+})
