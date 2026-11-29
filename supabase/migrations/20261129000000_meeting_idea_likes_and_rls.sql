@@ -30,6 +30,16 @@ CREATE TRIGGER update_meeting_idea_likes_updated_at BEFORE UPDATE ON public.meet
 -- D5: close direct anon writes. App code never reads these tables with the anon key (checked 2026-11-29).
 ALTER TABLE public.meeting_idea_likes ENABLE ROW LEVEL SECURITY;  -- no policies on purpose
 DROP POLICY IF EXISTS "Admins can update idea status" ON public.meeting_ideas;
+-- defensive: drop any leftover policies from 019 so only the SELECT policies below remain
+DROP POLICY IF EXISTS "Anyone can view open meetings" ON public.meetings;
+DROP POLICY IF EXISTS "Admins can view all meetings" ON public.meetings;
+DROP POLICY IF EXISTS "Admins can create meetings" ON public.meetings;
+DROP POLICY IF EXISTS "Admins can update meetings" ON public.meetings;
+DROP POLICY IF EXISTS "Admins can delete meetings" ON public.meetings;
+DROP POLICY IF EXISTS "Anyone can view ideas for open meetings" ON public.meeting_ideas;
+DROP POLICY IF EXISTS "Anyone can submit ideas to open meetings" ON public.meeting_ideas;
+DROP POLICY IF EXISTS "Admins can view all ideas" ON public.meeting_ideas;
+DROP POLICY IF EXISTS "Admins can delete ideas" ON public.meeting_ideas;
 ALTER TABLE public.meetings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.meeting_ideas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public can read meetings" ON public.meetings;
