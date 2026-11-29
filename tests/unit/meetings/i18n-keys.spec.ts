@@ -52,6 +52,7 @@ const AGENDA_KEYS = [
   'reply.send', 'reply.sending', 'reply.publicNote', 'reply.cancel',
   'reply.edit', 'reply.delete', 'reply.deleteConfirm', 'reply.required',
   'reply.charsLeft', 'reply.limitReached', 'reply.saved', 'reply.deleted', 'reply.saveError',
+  'reply.dismiss', 'reply.avatarLetter', 'reply.deleteError',
 ]
 
 test.describe('meeting agenda translations', () => {

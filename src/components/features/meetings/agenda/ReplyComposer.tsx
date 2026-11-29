@@ -33,8 +33,9 @@ export function ReplyComposer({ initialText, nudge, onSend, onCancel }: ReplyCom
   }, [text])
 
   useEffect(() => {
-    field.current?.focus()
-  }, [])
+    // A nudge must not pop the keyboard over the undo bar.
+    if (!nudge) field.current?.focus()
+  }, [nudge])
 
   const left = REPLY_MAX_LENGTH - text.length
   const showCounter = left <= REPLY_COUNTER_THRESHOLD
@@ -120,7 +121,7 @@ export function ReplyComposer({ initialText, nudge, onSend, onCancel }: ReplyCom
           onClick={onCancel}
           className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] px-2.5 text-sm font-bold text-[#33444F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]"
         >
-          {t('cancel')}
+          {t(nudge ? 'dismiss' : 'cancel')}
         </button>
       </div>
     </div>

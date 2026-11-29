@@ -181,6 +181,40 @@ test.describe('Meeting topic replies — admin view', () => {
     expect(sent(stub, 'PATCH')[0].body).toEqual({ discussion_status: 'decided' })
   })
 
+  test('marking טופל opens the nudge composer without focusing it', async ({ page }) => {
+    stub = await open(page)
+
+    await card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true }).click()
+
+    await expect(field(page)).toBeVisible()
+    const focused = await field(page).evaluate((el) => document.activeElement === el)
+    expect(focused).toBe(false)
+  })
+
+  test('nudge composer uses "לא עכשיו"', async ({ page }) => {
+    stub = await open(page)
+
+    await card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true }).click()
+    await expect(field(page)).toBeVisible()
+    await expect(card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true })).toBeVisible()
+    await expect(card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true })).toHaveCount(0)
+
+    // A composer opened with השב keeps the plain label.
+    await card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true }).click()
+    await replyButton(page, 'i1').click()
+    await expect(card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true })).toBeVisible()
+  })
+
+  test('undo closes an empty nudge composer', async ({ page }) => {
+    stub = await open(page)
+
+    await card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true }).click()
+    await expect(field(page)).toBeVisible()
+    await page.getByRole('button', { name: 'ביטול', exact: true }).click()
+
+    await expect(field(page)).toHaveCount(0)
+  })
+
   test('draft survives a poll', async ({ page }) => {
     stub = await open(page)
 

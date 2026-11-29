@@ -22,4 +22,11 @@ test.describe('meeting date and time zones', () => {
     expect(meetingDay('2026-12-04T17:56:00+00:00')).toBe('2026-12-04')
     expect(meetingDay('not a date')).toBeNull()
   })
+
+  test('an invalid input gives null and never throws', () => {
+    for (const bad of ['', '   ', 'NaN', '2026-13-45T99:99', '+275760-09-13T00:00:01Z']) {
+      expect(() => meetingDay(bad)).not.toThrow()
+      expect(meetingDay(bad)).toBeNull()
+    }
+  })
 })

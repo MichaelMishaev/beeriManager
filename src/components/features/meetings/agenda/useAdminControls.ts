@@ -72,8 +72,13 @@ export function useAdminControls(
     if (!undoOffer) return
     clearUndoTimer()
     setUndoOffer(null)
+    // The nudge composer belonged to this status change: drop it if nothing was typed.
+    if (replying?.id === undoOffer.id && replying.nudge) {
+      const draft = document.getElementById('reply-input')
+      if (draft instanceof HTMLTextAreaElement && draft.value.trim() === '') closeReply(undoOffer.id)
+    }
     void saveStatus(undoOffer.id, undoOffer.previous)
-  }, [undoOffer, saveStatus, clearUndoTimer])
+  }, [undoOffer, replying, saveStatus, clearUndoTimer, closeReply])
 
   return {
     filter,

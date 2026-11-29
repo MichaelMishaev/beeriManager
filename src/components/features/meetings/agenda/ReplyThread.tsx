@@ -19,6 +19,7 @@ const LINK_BUTTON =
 
 // The thread line and the avatar, shared by the reply and its composer.
 export function ReplyLead() {
+  const t = useTranslations('meetingAgenda.reply')
   return (
     <span className="flex shrink-0 items-start gap-2 self-start">
       <span
@@ -29,7 +30,7 @@ export function ReplyLead() {
         aria-hidden="true"
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#003153] text-base font-bold text-white"
       >
-        ו
+        {t('avatarLetter')}
       </span>
     </span>
   )

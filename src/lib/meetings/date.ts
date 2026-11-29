@@ -12,6 +12,17 @@ export function localInputToIso(value: string): string {
 export function meetingDay(value: string): string | null {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  // en-CA writes dates as yyyy-MM-dd
-  return new Intl.DateTimeFormat('en-CA', { timeZone: MEETING_TIME_ZONE }).format(date)
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: MEETING_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date)
+    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+    const day = `${get('year')}-${get('month')}-${get('day')}`
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
+  } catch {
+    return null
+  }
 }

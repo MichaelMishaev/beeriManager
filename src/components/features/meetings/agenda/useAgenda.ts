@@ -301,7 +301,7 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
         toast({ description: t(text === null ? 'reply.deleted' : 'reply.saved'), duration: ERROR_TOAST_MS })
         return true
       } catch {
-        toast({ description: t('reply.saveError'), variant: 'destructive', duration: ERROR_TOAST_MS })
+        toast({ description: t(text === null ? 'reply.deleteError' : 'reply.saveError'), variant: 'destructive', duration: ERROR_TOAST_MS })
         return false
       } finally {
         current.inFlight -= 1

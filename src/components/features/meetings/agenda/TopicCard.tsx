@@ -251,7 +251,7 @@ export function TopicCard({
           className={cn(
             'inline-flex h-11 min-w-11 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-sm font-semibold leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]',
             !likeEnabled
-              ? 'cursor-default text-[#BCC0C4]'
+              ? 'cursor-default text-[#65676B]'
               : pressed
                 ? 'text-[#0866FF] hover:bg-[#E7F3FF] active:bg-[#D8EBFF]'
                 : 'text-[#65676B] hover:bg-[#F0F2F5] active:bg-[#E4E6EB]'
@@ -261,7 +261,7 @@ export function TopicCard({
             aria-hidden="true"
             className={cn(
               'inline-flex origin-bottom',
-              thumbPop && 'animate-[fb-like-pop_420ms_cubic-bezier(0.17,0.89,0.32,1.28)]'
+              thumbPop && 'motion-safe:animate-[fb-like-pop_420ms_cubic-bezier(0.17,0.89,0.32,1.28)]'
             )}
             onAnimationEnd={() => setThumbPop(false)}
           >
