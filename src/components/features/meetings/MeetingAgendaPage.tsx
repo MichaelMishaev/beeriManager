@@ -1,13 +1,15 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Loader2, PencilLine, RefreshCw, Share2 } from 'lucide-react'
+import { Loader2, Lock, PencilLine, RefreshCw, Share2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { JUMP_SCROLL_PX, canLike, isMeetingOpen } from '@/lib/meetings/agenda'
 import { cn } from '@/lib/utils'
+import { AdminShareBar, FilterTiles, UndoBar } from './agenda/AdminControls'
 import { SortToggle } from './agenda/SortToggle'
 import { STATUS_DOT_CLASS, STATUS_ORDER, STATUS_STYLES, TopicCard } from './agenda/TopicCard'
 import { TopicForm } from './agenda/TopicForm'
+import { useAdminControls } from './agenda/useAdminControls'
 import { useAgenda } from './agenda/useAgenda'
 
 interface Props {
@@ -20,10 +22,15 @@ const FOCUS_RING =
 
 // The public meeting topics page. This layout hides <header>, <nav> and
 // <footer> elements, so the top bar is a <div role="banner">.
-export function MeetingAgendaPage({ meetingId }: Props) {
+//
+// A signed-in admin gets the same page with different controls: status filter
+// tiles, ranked cards with status buttons instead of a like button, an undo
+// bar, and a share bar pinned to the bottom.
+export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
   const t = useTranslations('meetingAgenda')
-  const agenda = useAgenda(meetingId, 'new')
+  const agenda = useAgenda(meetingId, isAdmin ? 'top' : 'new')
   const { meeting, ideas } = agenda
+  const admin = useAdminControls(ideas, agenda.changeStatus)
   const [showJump, setShowJump] = useState(false)
 
   useEffect(() => {
@@ -43,8 +50,8 @@ export function MeetingAgendaPage({ meetingId }: Props) {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
-  // Status changes belong to the admin view.
-  const ignoreStatusChange = useCallback(() => undefined, [])
+  // Status changes belong to the admin view, likes to the parent view.
+  const ignore = useCallback(() => undefined, [])
 
   if (!meeting) {
     const loading = agenda.loadState === 'loading'
@@ -63,6 +70,74 @@ export function MeetingAgendaPage({ meetingId }: Props) {
   }
 
   const open = isMeetingOpen(meeting)
+
+  if (isAdmin) {
+    const ranked = agenda.sort === 'top'
+    return (
+      <div className="min-h-screen bg-[#F5F8FA] text-[#10212B]">
+        <div role="banner" className="bg-[#003153] text-white">
+          <div className="mx-auto flex min-h-[44px] max-w-xl flex-col justify-center gap-px px-4 py-3">
+            <span className="flex items-center gap-1.5 text-[13px] leading-[1.3] text-[#FFD27A]">
+              <Lock aria-hidden="true" className="h-[13px] w-[13px] shrink-0" />
+              {t('header.adminBadge')}
+            </span>
+            <h1 className="text-[19px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{meeting.title}</h1>
+          </div>
+        </div>
+
+        <div className="sticky top-0 z-30 border-b border-[#DDE5EA] bg-[#F5F8FA]">
+          <div className="mx-auto max-w-xl">
+            <FilterTiles ideas={ideas} value={admin.filter} onChange={admin.setFilter} />
+          </div>
+        </div>
+
+        <section className="mx-auto flex max-w-xl flex-col gap-2.5 px-3 pb-44 pt-3">
+          <SortToggle value={agenda.sort} onChange={agenda.setSort} />
+
+          <TopicForm
+            meetingId={meetingId}
+            isOpen={open}
+            collapsible
+            onSubmitted={agenda.addSubmitted}
+            onInputChange={agenda.clearFresh}
+          />
+
+          {admin.visibleIdeas.length === 0 ? (
+            <p className="px-4 py-10 text-center text-[15px] leading-normal text-[#4A5B66]">
+              {t(ideas.length === 0 ? 'list.empty' : 'list.emptyFilter')}
+            </p>
+          ) : (
+            admin.visibleIdeas.map((idea, index) => (
+              <TopicCard
+                key={idea.id}
+                idea={idea}
+                mode="admin"
+                isMine={agenda.myIds.has(idea.id)}
+                isFresh={idea.id === agenda.freshId}
+                rank={ranked ? index + 1 : undefined}
+                likeEnabled={false}
+                onToggleLike={ignore}
+                onStatusChange={admin.changeStatus}
+              />
+            ))
+          )}
+        </section>
+
+        <div className="fixed inset-x-0 bottom-0 z-40">
+          <div className="mx-auto max-w-xl">
+            {admin.undoStatus && (
+              <div className="px-3 pb-3">
+                <UndoBar statusLabel={t(`status.${admin.undoStatus}`)} onUndo={admin.undo} />
+              </div>
+            )}
+            <div className="border-t border-[#DDE5EA] bg-white px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2.5">
+              <AdminShareBar url={window.location.href} shareText={t('share.text')} />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F8FA] text-[#10212B]">
@@ -131,7 +206,7 @@ export function MeetingAgendaPage({ meetingId }: Props) {
                 isFresh={idea.id === agenda.freshId}
                 likeEnabled={canLike(idea, meeting)}
                 onToggleLike={agenda.toggleLike}
-                onStatusChange={ignoreStatusChange}
+                onStatusChange={ignore}
               />
             ))
           )}

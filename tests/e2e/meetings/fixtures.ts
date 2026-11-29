@@ -1,4 +1,6 @@
-import type { Page, Route } from '@playwright/test'
+import { loadEnvConfig } from '@next/env'
+import { test, type BrowserContext, type Page, type Route } from '@playwright/test'
+import { SignJWT } from 'jose'
 import type { DiscussionStatus, Meeting, MeetingIdea } from '../../../src/types'
 
 // Stubbed network for the public meeting topics page. Local dev points at the
@@ -48,6 +50,7 @@ export interface StubOptions {
   postStatus?: number
   putStatus?: number
   putDelayMs?: number
+  patchStatus?: number
 }
 
 export interface StubRequest {
@@ -139,6 +142,7 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
     }
 
     if (method === 'PATCH' && ideaId) {
+      if (opts.patchStatus && opts.patchStatus >= 400) return failure(route, opts.patchStatus)
       const { discussion_status } = body as { discussion_status: DiscussionStatus }
       ideas = ideas.map((item) => (item.id === ideaId ? { ...item, discussion_status } : item))
       return json(route, 200, { success: true, data: ideas.find((item) => item.id === ideaId) })
@@ -153,4 +157,21 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
       ideas = next
     },
   }
+}
+
+// Signs in as the admin by setting the same `auth-token` cookie the login route
+// issues. Skips the test when the secret is not configured. The secret and the
+// token are never logged.
+export async function loginAsAdminCookie(context: BrowserContext): Promise<void> {
+  loadEnvConfig(process.cwd())
+  const secret = process.env.JWT_SECRET
+  test.skip(!secret, 'JWT_SECRET missing')
+  if (!secret) return
+
+  const value = await new SignJWT({ role: 'admin' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .sign(new TextEncoder().encode(secret))
+  await context.addCookies([{ name: 'auth-token', value, url: 'http://localhost:4500' }])
 }

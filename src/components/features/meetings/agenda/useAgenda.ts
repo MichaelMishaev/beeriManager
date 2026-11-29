@@ -12,16 +12,29 @@ import {
   toggleLikeLocally,
   type AgendaSort,
 } from '@/lib/meetings/agenda'
-import type { MeetingIdea } from '@/types'
-import { AgendaApiError, fetchAgenda, putLike, type AgendaData } from './api'
+import type { DiscussionStatus, MeetingIdea } from '@/types'
+import { AgendaApiError, fetchAgenda, patchStatus, putLike, type AgendaData } from './api'
 import { loadMyIdeaIds, rememberMyIdea } from './deviceMemory'
 
 // State for the public meeting topics page: load + 15s poll, the remembered
-// list order, optimistic likes with a debounce, and the parent's own topics.
+// list order, optimistic likes with a debounce, the parent's own topics, and
+// the admin's optimistic status changes.
 
 export type AgendaLoadState = 'loading' | 'ready' | 'not_found' | 'error'
 
 type LikeState = Pick<MeetingIdea, 'likes_count'> & { liked_by_me: boolean }
+
+// One per idea whose status the admin changed and a poll has not confirmed yet.
+interface StatusEdit {
+  /** The last status the server is known to have. */
+  saved: DiscussionStatus
+  /** Clock value of the newest change: only that one may roll the card back. */
+  latest: number
+  inFlight: number
+  settledAt: number
+  /** Requests for one idea are sent one after another, so they land in order. */
+  queue: Promise<void>
+}
 
 const ERROR_TOAST_MS = 4000
 
@@ -51,6 +64,7 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
   const likeBase = useRef(new Map<string, LikeState>())
   const likeTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const likeInFlight = useRef(new Set<string>())
+  const statusEdits = useRef(new Map<string, StatusEdit>())
 
   // The list order only changes when `resort` is given: an own like never moves a card.
   const commit = useCallback((next: MeetingIdea[], resort: AgendaSort | null) => {
@@ -73,8 +87,23 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
       })
       const polled = data.ideas.map((idea) => ({ ...idea, liked_by_me: !!idea.liked_by_me }))
 
+      // A status the admin just changed also wins over an answer that may predate it.
+      const localStatus = new Map<string, DiscussionStatus>()
+      statusEdits.current.forEach((edit, id) => {
+        const local = ideasRef.current.find((idea) => idea.id === id)
+        if (local && (edit.inFlight > 0 || edit.settledAt > startedAt)) {
+          localStatus.set(id, local.discussion_status)
+        } else {
+          statusEdits.current.delete(id)
+        }
+      })
+      const merged = mergePolledIdeas(polled, ideasRef.current, keepLocalLike).map((idea) => {
+        const status = localStatus.get(idea.id)
+        return status ? { ...idea, discussion_status: status } : idea
+      })
+
       setMeeting(data.meeting)
-      commit(mergePolledIdeas(polled, ideasRef.current, keepLocalLike), sortRef.current)
+      commit(merged, sortRef.current)
       setLoadState('ready')
     } catch (error) {
       // A failed poll keeps what is on screen; only the first load shows an error.
@@ -165,6 +194,48 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
     [commit, flushLike]
   )
 
+  // Admin only. Shows the new status at once and saves it; a failed save puts
+  // the last saved status back and resolves to false.
+  const changeStatus = useCallback(
+    async (id: string, status: DiscussionStatus): Promise<boolean> => {
+      const idea = ideasRef.current.find((item) => item.id === id)
+      if (!idea || idea.discussion_status === status) return false
+
+      const show = (next: DiscussionStatus) =>
+        commit(
+          ideasRef.current.map((item) => (item.id === id ? { ...item, discussion_status: next } : item)),
+          null
+        )
+
+      let edit = statusEdits.current.get(id)
+      if (!edit || edit.inFlight === 0) {
+        edit = { saved: idea.discussion_status, latest: 0, inFlight: 0, settledAt: 0, queue: Promise.resolve() }
+        statusEdits.current.set(id, edit)
+      }
+      const current = edit
+      const turn = ++clock.current
+      current.latest = turn
+      current.inFlight += 1
+      show(status)
+
+      const request = current.queue.then(() => patchStatus(meetingId, id, status))
+      current.queue = request.catch(() => undefined)
+      try {
+        await request
+        current.saved = status
+        return true
+      } catch {
+        if (current.latest === turn) show(current.saved)
+        toast({ description: t('admin.statusError'), variant: 'destructive', duration: ERROR_TOAST_MS })
+        return false
+      } finally {
+        current.inFlight -= 1
+        current.settledAt = ++clock.current
+      }
+    },
+    [meetingId, commit, t]
+  )
+
   const setSort = useCallback((next: AgendaSort) => {
     sortRef.current = next
     setSortState(next)
@@ -189,5 +260,17 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
 
   const orderedIdeas = useMemo(() => applyOrder(ideas, order), [ideas, order])
 
-  return { loadState, meeting, ideas: orderedIdeas, sort, setSort, myIds, freshId, clearFresh, toggleLike, addSubmitted }
+  return {
+    loadState,
+    meeting,
+    ideas: orderedIdeas,
+    sort,
+    setSort,
+    myIds,
+    freshId,
+    clearFresh,
+    toggleLike,
+    addSubmitted,
+    changeStatus,
+  }
 }

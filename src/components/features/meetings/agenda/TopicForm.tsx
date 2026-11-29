@@ -63,8 +63,9 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
     return (
       <button
         type="button"
+        aria-expanded={false}
         onClick={() => setExpanded(true)}
-        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#C5D2DA] bg-white text-base font-bold text-[#003153]"
+        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#C5D2DA] bg-white text-base font-bold text-[#003153] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]"
       >
         <Plus aria-hidden="true" className="h-[18px] w-[18px]" />
         {t('form.addTopicRow')}
