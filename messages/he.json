@@ -2577,11 +2577,13 @@
             "description": "תיאור",
             "submitter": "שם השולח",
             "dateTime": "תאריך ושעה",
-            "likes": "גם לי חשוב"
+            "likes": "גם לי חשוב",
+            "reply": "תגובת הוועד"
           },
           "likesCount": "{count, plural, one {הורה אחד} other {# הורים}}",
           "sortNew": "חדשים",
-          "sortTop": "הכי חשובים"
+          "sortTop": "הכי חשובים",
+          "replyLabel": "תגובת הוועד"
         }
       },
       "protocols": {
@@ -3179,6 +3181,29 @@
     },
     "share": {
       "text": "אפשר להוסיף כאן נושאים ולסמן ״גם לי חשוב״ על מה שחשוב לכם:"
+    },
+    "reply": {
+      "marker": "תגובה",
+      "author": "ועד ההורים",
+      "adminBadge": "מנהל",
+      "repliedAt": "השיב · {when}",
+      "replyButton": "השב",
+      "placeholder": "כתבו תגובה להורים…",
+      "nudgePlaceholder": "כתבו להורים מה הוחלט…",
+      "inputLabel": "תגובה להורים",
+      "send": "שליחת תגובה",
+      "sending": "שולח…",
+      "publicNote": "התגובה גלויה לכל מי שיש לו את הקישור",
+      "cancel": "ביטול",
+      "edit": "עריכה",
+      "delete": "מחיקה",
+      "deleteConfirm": "למחוק את התגובה?",
+      "required": "צריך לכתוב תגובה לפני השליחה",
+      "charsLeft": "{count, plural, one {נשאר תו אחד} other {נשארו # תווים}}",
+      "limitReached": "הגעת ל-500 תווים",
+      "saved": "התגובה פורסמה",
+      "deleted": "התגובה נמחקה",
+      "saveError": "לא הצלחנו לשמור את התגובה"
     }
   }
 }

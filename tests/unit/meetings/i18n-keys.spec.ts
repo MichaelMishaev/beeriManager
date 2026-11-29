@@ -47,6 +47,11 @@ const AGENDA_KEYS = [
   'admin.statusChanged', 'admin.undo', 'admin.statusError',
   'admin.shareWhatsApp', 'admin.copy', 'admin.copied', 'admin.copyFailed',
   'share.text',
+  'reply.marker', 'reply.author', 'reply.adminBadge', 'reply.repliedAt',
+  'reply.replyButton', 'reply.placeholder', 'reply.nudgePlaceholder', 'reply.inputLabel',
+  'reply.send', 'reply.sending', 'reply.publicNote', 'reply.cancel',
+  'reply.edit', 'reply.delete', 'reply.deleteConfirm', 'reply.required',
+  'reply.charsLeft', 'reply.limitReached', 'reply.saved', 'reply.deleted', 'reply.saveError',
 ]
 
 test.describe('meeting agenda translations', () => {
@@ -69,6 +74,15 @@ test.describe('meeting agenda translations', () => {
     expect(at(ru, `${DETAIL}.statusPending`)).toBe('Новая')
     expect(at(ru, `${DETAIL}.statusDiscussed`)).toBe('В работе')
     expect(at(ru, `${DETAIL}.statusDecided`)).toBe('Решена')
+
+    expect(at(he, 'meetingAgenda.reply.author')).toBe('ועד ההורים')
+    expect(at(ru, 'meetingAgenda.reply.author')).toBe('Родительский комитет')
+    expect(at(he, 'meetingAgenda.reply.repliedAt')).toBe('השיב · {when}')
+    expect(at(ru, 'meetingAgenda.reply.repliedAt')).toBe('Ответил · {when}')
+    expect(at(he, `${DETAIL}.replyLabel`)).toBe('תגובת הוועד')
+    expect(at(ru, `${DETAIL}.replyLabel`)).toBe('Ответ комитета')
+    expect(at(he, `${DETAIL}.pdf.reply`)).toBe('תגובת הוועד')
+    expect(at(ru, `${DETAIL}.pdf.reply`)).toBe('Ответ комитета')
 
     // the public page and the admin page must show the same labels
     for (const messages of [he, ru]) {
