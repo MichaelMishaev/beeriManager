@@ -79,7 +79,18 @@ export function TopicCard({
     : pressed
       ? t('like.ariaUnlike', { countText })
       : t('like.ariaLike', { countText })
-  const byline = [idea.submitter_name, formatWhen(idea.created_at, locale)].filter(Boolean).join(' · ')
+  // Each part is a <bdi> so a Hebrew name next to a Russian date (or the reverse) keeps its own direction.
+  const byline = (
+    <span className="truncate">
+      {idea.submitter_name && (
+        <>
+          <bdi>{idea.submitter_name}</bdi>
+          {' · '}
+        </>
+      )}
+      <bdi>{formatWhen(idea.created_at, locale)}</bdi>
+    </span>
+  )
 
   const borderClass = isFresh ? 'border-2 border-[#0D98BA]' : 'border border-[#DDE5EA]'
 
@@ -107,7 +118,7 @@ export function TopicCard({
         <div className="flex items-center justify-between gap-2.5 px-1">
           <div className="flex min-w-0 items-center gap-2 text-[13.5px] text-[#5E6E78]">
             {isMine && <span className={MINE_CLASS}>{t('list.mine')}</span>}
-            <span className="truncate">{byline}</span>
+            {byline}
           </div>
           <span
             data-testid="like-chip"
@@ -163,7 +174,7 @@ export function TopicCard({
 
       <div className="flex min-w-0 items-center gap-2 text-[13.5px] text-[#5E6E78]">
         {isMine && <span className={MINE_CLASS}>{t('list.mine')}</span>}
-        <span className="truncate">{byline}</span>
+        {byline}
       </div>
 
       <div className="flex items-center justify-between gap-2.5">

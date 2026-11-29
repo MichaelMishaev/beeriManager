@@ -86,7 +86,7 @@ Admin only (existing route, not changed by this work). `PATCH` body: `{ discussi
   - 30 like changes per minute per voter key;
   - 120 like requests per minute per IP, whatever cookie they carry;
   - 200 new voter keys per 10 minutes per IP;
-  - 10 topic submissions (`POST`) per 10 minutes per IP (`topicIpRateLimiter`).
+  - 30 topic submissions (`POST`) per 10 minutes per IP (`topicIpRateLimiter`).
   
   The IP is `req.ip`, else the first `x-forwarded-for` entry, else one shared `unknown` bucket. State is an in-memory `Map` per server instance, capped at 10,000 keys (oldest evicted).
 
@@ -97,7 +97,7 @@ This stops casual repeat-clicking. It is not a secure vote.
 - **A determined person can still add likes.** Clearing cookies, private windows, other devices or other networks each give a new voter key. The caps bound how fast (200 new keys per 10 minutes per IP), not whether.
 - **Limits are per instance.** Vercel runs several serverless instances and recycles them; each has its own counters, so the real ceiling is higher than the numbers above, and counters reset on a cold start.
 - **Rotating `JWT_SECRET` re-enables likes.** All voter cookies become invalid, every device gets a new key, and each can like the same topics once more. Old likes stay counted.
-- **Shared school Wi-Fi or carrier NAT can hit the per-IP caps.** More than 200 parents liking for the first time from one IP within 10 minutes will see "יותר מדי לחיצות, נסו שוב בעוד רגע" until the window moves on. The topic cap is much lower: after 10 topic submissions from one IP in 10 minutes, everyone behind that IP sees "שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות".
+- **Shared school Wi-Fi or carrier NAT can hit the per-IP caps.** More than 200 parents liking for the first time from one IP within 10 minutes will see "יותר מדי לחיצות, נסו שוב בעוד רגע" until the window moves on. The topic cap is lower: after 30 topic submissions from one IP in 10 minutes, everyone behind that IP sees "שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות".
 - `x-forwarded-for` is trusted as sent. That is fine on Vercel, which sets it; behind another proxy it could be spoofed.
 
 ## Data

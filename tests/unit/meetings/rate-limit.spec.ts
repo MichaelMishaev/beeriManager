@@ -76,10 +76,10 @@ test.describe('meeting like rate limiter', () => {
 })
 
 test.describe('configured limits', () => {
-  test('one address gets 10 topics and 200 new voter keys per 10 minutes', () => {
+  test('one address gets 30 topics and 200 new voter keys per 10 minutes', () => {
     const ip = 'test-limits-203.0.113.9'
 
-    for (let call = 1; call <= 10; call++) {
+    for (let call = 1; call <= 30; call++) {
       expect(topicIpRateLimiter.hit(ip, 0), `topic ${call}`).toBe(true)
     }
     expect(topicIpRateLimiter.hit(ip, 599_999)).toBe(false)

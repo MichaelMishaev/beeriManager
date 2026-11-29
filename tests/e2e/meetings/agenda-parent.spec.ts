@@ -337,4 +337,15 @@ test.describe('Meeting topics page — parent view', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
     await expect(like(page, 'i1')).toContainText('Мне тоже важно')
   })
+
+  test('byline isolates the name and the date so mixed scripts do not scramble', async ({ page }) => {
+    await open(page)
+    await page.goto(`/ru/meetings/${MEETING_ID}`)
+    await expect(cards(page).first()).toBeVisible({ timeout: 20000 })
+    // i3 is from 26 Nov 2026, so it shows a Russian month name (today's topics show only HH:mm)
+    const parts = page.locator('[data-testid="topic-card"][data-idea-id="i3"] bdi')
+    await expect(parts).toHaveCount(2)
+    await expect(parts.nth(0)).toHaveText('יוסי ברק')
+    await expect(parts.nth(1)).toContainText('нояб')
+  })
 })

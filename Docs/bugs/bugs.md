@@ -1,5 +1,11 @@
 # Bugs found + fixed
 
+## 2026-11-29 — Meeting topics: Hebrew names scrambled the Russian byline
+
+- **How found:** read-only phone screenshots of the live `/ru/meetings/[id]` page after the release.
+- **Root cause:** the card byline was one string, `"<name> · <date>"`. In the Russian (LTR) page a Hebrew name and the Russian date ran through the browser's bidi algorithm together, so the line rendered as `7 • מי ! תנחשו янв.`. The admin meeting page had the same risk inside the translated `submittedBy` sentence.
+- **Fix:** `src/components/features/meetings/agenda/TopicCard.tsx` renders the name and the date as separate `<bdi>` elements; `src/app/[locale]/(admin)/admin/meetings/[id]/page.tsx` wraps the name in U+2068/U+2069 isolates. Test: `byline isolates the name and the date so mixed scripts do not scramble` in `tests/e2e/meetings/agenda-parent.spec.ts`.
+
 ## 2026-11-29 — Likes on two topics in a row could mint two voter keys
 - **How found:** final whole-branch review on 2026-11-29, before release.
 - **Root cause:** per-idea serialisation let two cookie-less like requests run at once. Like `PUT`s were queued per topic, not per device. A new parent (no `beeri_voter` cookie yet) who liked topic A and then topic B before A answered sent two requests without a cookie; the server issued a different voter key to each and the browser kept only the last cookie. The other like stayed counted but showed as not liked after the next poll, could be given a second time, and the per-IP new-voter budget was charged twice.
@@ -16,7 +22,7 @@
   - Limiter: the cleanup scan runs at most once per window, and a hard cap (`maxKeys`, default 10,000) evicts the oldest keys.
   - Cookie: the value is `<uuid>.<HMAC-SHA256 signature>`, signed with `JWT_SECRET` (`signVoterKey`, `readVoterKey`, `voterSecret` in `src/lib/meetings/voter.ts`). An unsigned or wrongly signed cookie counts as a new device.
 - **Verified:** `tests/unit/meetings/rate-limit.spec.ts` and `tests/unit/meetings/voter.spec.ts` pass; `npm run type-check` and `npm run lint` pass. **Not verified:** neither route was called (local env uses the production database); the wiring of the limits in the route is covered only by reading the code until the planned endpoint check.
-- **Still open:** one address can still get 50 new voter keys per 10 minutes, so 50 extra likes per topic. Limits are per server instance.
+- **Still open:** one address can still get 50 new voter keys per 10 minutes, so 50 extra likes per topic. Limits are per server instance. *(Update: the new-voter cap was raised to 200 per 10 minutes in 201068f, so the bound is now 200.)*
 - **Files:** `src/lib/meetings/rate-limit.ts`, `src/lib/meetings/voter.ts`, `src/app/api/meetings/[id]/ideas/[ideaId]/like/route.ts`, `src/app/api/meetings/[id]/ideas/route.ts`.
 
 ## 2026-11-29 — Meeting topics could be submitted without a name

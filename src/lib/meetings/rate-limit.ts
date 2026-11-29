@@ -87,4 +87,4 @@ export const likeIpRateLimiter = createRateLimiter({ limit: 120, windowMs: 60_00
 // New voter keys issued per address
 export const newVoterIpLimiter = createRateLimiter({ limit: 200, windowMs: 600_000 })
 // New topics per address
-export const topicIpRateLimiter = createRateLimiter({ limit: 10, windowMs: 600_000 })
+export const topicIpRateLimiter = createRateLimiter({ limit: 30, windowMs: 600_000 })

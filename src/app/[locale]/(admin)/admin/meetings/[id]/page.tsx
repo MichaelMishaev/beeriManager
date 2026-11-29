@@ -292,7 +292,7 @@ export default function ManageMeetingPage({ params }: PageProps) {
 
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                     {!idea.is_anonymous && idea.submitter_name && (
-                      <span>{t('submittedBy', { name: idea.submitter_name })}</span>
+                      <span>{t('submittedBy', { name: `\u2068${idea.submitter_name}\u2069` })}</span>
                     )}
                     <span>
                       {format(new Date(idea.created_at), 'dd/MM/yyyy HH:mm')}
