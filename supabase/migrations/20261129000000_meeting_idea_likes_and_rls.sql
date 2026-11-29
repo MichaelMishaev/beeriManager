@@ -27,7 +27,8 @@ DROP TRIGGER IF EXISTS update_meeting_idea_likes_updated_at ON public.meeting_id
 CREATE TRIGGER update_meeting_idea_likes_updated_at BEFORE UPDATE ON public.meeting_idea_likes
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
--- D5: close direct anon writes. App code never reads these tables with the anon key (checked 2026-11-29).
+-- D5: RLS on with no policies, so only the service role (the API routes) can read or write these tables.
+--   App code never reads these tables with the anon key (checked 2026-11-29).
 ALTER TABLE public.meeting_idea_likes ENABLE ROW LEVEL SECURITY;  -- no policies on purpose
 DROP POLICY IF EXISTS "Admins can update idea status" ON public.meeting_ideas;
 -- defensive: drop any leftover policies from 019 so only the SELECT policies below remain
@@ -43,9 +44,8 @@ DROP POLICY IF EXISTS "Admins can delete ideas" ON public.meeting_ideas;
 ALTER TABLE public.meetings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.meeting_ideas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Public can read meetings" ON public.meetings;
-CREATE POLICY "Public can read meetings" ON public.meetings FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Public can read meeting ideas" ON public.meeting_ideas;
-CREATE POLICY "Public can read meeting ideas" ON public.meeting_ideas FOR SELECT USING (true);
 COMMIT;
 -- Rollback (manual, only with user OK): DROP TABLE public.meeting_idea_likes; ALTER TABLE public.meeting_ideas DROP COLUMN likes_count;
 --   ALTER TABLE public.meetings DISABLE ROW LEVEL SECURITY; ALTER TABLE public.meeting_ideas DISABLE ROW LEVEL SECURITY;
+--   This migration creates no policies, so there are no SELECT policies to drop.
