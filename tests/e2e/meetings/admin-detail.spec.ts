@@ -74,4 +74,23 @@ test.describe('Admin meeting detail page — likes and ranking', () => {
 
     await expect(pdfRows(page).first()).toContainText(titleOf('i2'))
   })
+
+  test('detail page shows the committee reply', async ({ page }) => {
+    const reply = buildIdeas().find((idea) => idea.id === 'i2')?.response_text
+    if (!reply) throw new Error('fixture i2 has no reply')
+    const line = page.locator('p').filter({ hasText: 'תגובת הוועד' }).filter({ hasText: reply })
+    await expect(line).toBeVisible()
+    // Only i2 and i4 have replies; i1 and i3 show none.
+    await expect(page.locator('p').filter({ hasText: 'תגובת הוועד' })).toHaveCount(2)
+  })
+
+  test('pdf table has the reply column', async ({ page }) => {
+    const reply = buildIdeas().find((idea) => idea.id === 'i2')?.response_text
+    if (!reply) throw new Error('fixture i2 has no reply')
+    await expect(page.locator('table thead tr')).toContainText('תגובת הוועד')
+    await expect(pdfRows(page).first()).toContainText(reply)
+    // i1 is the third row (likes order) and has no reply.
+    await expect(pdfRows(page).nth(2)).toContainText(titleOf('i1'))
+    await expect(pdfRows(page).nth(2).locator('td').nth(-2)).toHaveText('-')
+  })
 })

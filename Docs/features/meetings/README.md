@@ -73,7 +73,7 @@ Checks run in this order:
 | 500 | `server` | database error, or `JWT_SECRET` missing |
 
 ### `PATCH` / `DELETE /api/meetings/[id]/ideas/[ideaId]`
-Admin only (existing route, not changed by this work). `PATCH` body: `{ discussion_status: 'pending' | 'discussed' | 'decided' }`. Returns 401 without an admin cookie, 400 on a bad body, 500 on a database error. These responses have **no `code` field**.
+Admin only. `PATCH` body: `discussion_status` (`'pending' | 'discussed' | 'decided'`) and/or `response_text`, with at least one of them. Success returns `{ success: true, data: <updated idea> }`. Errors carry a `code`: `unauthorized` (401), `validation` (400), `not_found` (404), `server` (500). `DELETE` is unchanged and its responses still have **no `code` field**.
 
 ## The likes design
 
@@ -196,3 +196,34 @@ Deferred minors from the build, none blocking:
 - The like route sets the voter cookie on 404 and 400 responses too.
 - Accessibility polish: the like state is announced twice, the disabled like button shows icon and count only, and some focus rings are missing (the "שינוי" link, the collapsed admin form row).
 - Untested paths: the like 429 toast, a stale poll arriving after a submit, undo failure, and the Russian admin copy.
+
+## Replies
+
+An admin can publish one public reply under a meeting topic, styled like a social-media reply.
+
+**Behaviour**
+- The reply appears under the topic with the author "ועד ההורים" and a "מנהל" badge. It is visible to everyone who can see the topic.
+- Admins get השב / edit / delete controls on the public agenda page. Marking a topic "טופל" nudges the admin to add a reply.
+- The admin meeting detail page (`/admin/meetings/[id]`) shows the reply read-only under each topic (label "תגובת הוועד", text in `<bdi>`, wrapping), and the PDF table has a reply column (`-` when empty).
+
+**API**
+- `PATCH /api/meetings/[id]/ideas/[ideaId]` accepts `{ response_text }`. The value is trimmed and must be 1-500 characters. `null`, `""` or whitespace-only text clears the reply (not a 400). Saving sets `responded_at`; clearing sets both `response_text` and `responded_at` to null.
+
+**Database**
+- Columns `meeting_ideas.response_text` and `meeting_ideas.responded_at`, added by `supabase/migrations/20261129100000_meeting_idea_replies.sql`. A DB CHECK, `meeting_ideas_response_text_len`, requires `response_text` to be null or 1-500 characters.
+
+**Tests**
+- `tests/unit/meetings/reply.spec.ts`
+- `tests/e2e/meetings/agenda-replies.spec.ts`
+- `tests/e2e/meetings/admin-detail.spec.ts` (reply line and PDF column)
+- `tests/api/meetings-replies.spec.ts` (gated): it WRITES to PRODUCTION. It needs `ALLOW_PROD_WRITE_TESTS=1` plus the owner's OK, and runs only after the migration is applied.
+
+## Sharing one topic
+
+Every topic card (parent and admin views, open or closed meeting) has a share icon. It opens WhatsApp with the topic title and the link `/<locale>/meetings/<id>?topic=<ideaId>`.
+
+- Opening that link scrolls to the topic once and highlights it. The 15-second refresh does not scroll again.
+- A `topic` value that is not in the list is ignored.
+- The meeting-level share and copy buttons always send the plain meeting URL.
+- There is no per-topic link preview: WhatsApp shows the meeting page's preview.
+

@@ -303,6 +303,13 @@ export default function ManageMeetingPage({ params }: PageProps) {
                     </span>
                   </div>
 
+                  {idea.response_text && (
+                    <p className="mt-2 text-sm text-[#003153]" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      <span className="font-semibold">{t('replyLabel')}: </span>
+                      <bdi>{idea.response_text}</bdi>
+                    </p>
+                  )}
+
                   {/* Discussion status controls */}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <StatusPill tone={statusTone[current]}>{statusLabels[current]}</StatusPill>
@@ -361,6 +368,7 @@ export default function ManageMeetingPage({ params }: PageProps) {
               <th className="border border-gray-300 p-3 text-start">{t('pdf.description')}</th>
               <th className="border border-gray-300 p-3 text-start">{t('pdf.submitter')}</th>
               <th className="border border-gray-300 p-3 text-start">{t('pdf.dateTime')}</th>
+              <th className="border border-gray-300 p-3 text-start">{t('pdf.reply')}</th>
               <th className="border border-gray-300 p-3 text-start">{t('pdf.likes')}</th>
             </tr>
           </thead>
@@ -375,6 +383,9 @@ export default function ManageMeetingPage({ params }: PageProps) {
                 </td>
                 <td className="border border-gray-300 p-3 text-start">
                   {format(new Date(idea.created_at), 'dd/MM/yyyy HH:mm')}
+                </td>
+                <td className="border border-gray-300 p-3 text-start" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {idea.response_text ? <bdi>{idea.response_text}</bdi> : '-'}
                 </td>
                 <td className="border border-gray-300 p-3 text-start">{idea.likes_count}</td>
               </tr>
