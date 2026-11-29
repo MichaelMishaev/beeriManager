@@ -1,270 +1,158 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { toast } from 'sonner'
-import { format } from 'date-fns'
-import { he } from 'date-fns/locale'
-import { Calendar, Share2, Send, Loader2, Users } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import type { Meeting, MeetingIdea } from '@/types'
-
-const STATUS_CONFIG = {
-  pending:   { label: 'ממתין',  className: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
-  discussed: { label: 'נדון',   className: 'bg-blue-100 text-blue-800 border-blue-200' },
-  decided:   { label: 'הוחלט', className: 'bg-green-100 text-green-800 border-green-200' },
-} as const
-
-const ideaSchema = z.object({
-  title: z.string().min(2, 'כותרת חייבת להכיל לפחות 2 תווים').max(200, 'מקסימום 200 תווים'),
-  submitter_name: z.string().min(1, 'יש להזין שם').max(100)
-})
-
-type IdeaFormData = z.infer<typeof ideaSchema>
+import { useCallback, useEffect, useState } from 'react'
+import { Loader2, PencilLine, RefreshCw, Share2 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { JUMP_SCROLL_PX, canLike, isMeetingOpen } from '@/lib/meetings/agenda'
+import { cn } from '@/lib/utils'
+import { SortToggle } from './agenda/SortToggle'
+import { STATUS_DOT_CLASS, STATUS_ORDER, STATUS_STYLES, TopicCard } from './agenda/TopicCard'
+import { TopicForm } from './agenda/TopicForm'
+import { useAgenda } from './agenda/useAgenda'
 
 interface Props {
   meetingId: string
   isAdmin: boolean
 }
 
-export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
-  const [meeting, setMeeting] = useState<Meeting | null>(null)
-  const [ideas, setIdeas] = useState<MeetingIdea[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [updatingId, setUpdatingId] = useState<string | null>(null)
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]'
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<IdeaFormData>({
-    resolver: zodResolver(ideaSchema)
-  })
-
-  const fetchData = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/meetings/${meetingId}/ideas?_t=${Date.now()}`, {
-        cache: 'no-store'
-      })
-      const data = await res.json()
-      if (data.success) {
-        setMeeting(data.data.meeting)
-        setIdeas(data.data.ideas)
-      }
-    } catch {
-      toast.error('שגיאה בטעינת נושאי הישיבה')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [meetingId])
+// The public meeting topics page. This layout hides <header>, <nav> and
+// <footer> elements, so the top bar is a <div role="banner">.
+export function MeetingAgendaPage({ meetingId }: Props) {
+  const t = useTranslations('meetingAgenda')
+  const agenda = useAgenda(meetingId, 'new')
+  const { meeting, ideas } = agenda
+  const [showJump, setShowJump] = useState(false)
 
   useEffect(() => {
-    fetchData()
-    const interval = setInterval(fetchData, 15000)
-    return () => clearInterval(interval)
-  }, [fetchData])
+    const onScroll = () => setShowJump(window.scrollY > JUMP_SCROLL_PX)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
-  async function onSubmit(data: IdeaFormData) {
-    setIsSubmitting(true)
-    try {
-      const res = await fetch(`/api/meetings/${meetingId}/ideas`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: data.title,
-          submitter_name: data.submitter_name,
-          is_anonymous: false,
-          submission_locale: 'he'
-        })
-      })
-      const result = await res.json()
-      if (!result.success) throw new Error(result.error)
-      toast.success('הנושא נוסף בהצלחה')
-      reset()
-      await fetchData()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'שגיאה בהוספת הנושא')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
+  const share = useCallback(() => {
+    const text = encodeURIComponent(`${t('share.text')}\n${window.location.href}`)
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer')
+  }, [t])
 
-  async function updateStatus(ideaId: string, status: 'pending' | 'discussed' | 'decided') {
-    setUpdatingId(ideaId)
-    try {
-      const res = await fetch(`/api/meetings/${meetingId}/ideas/${ideaId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ discussion_status: status })
-      })
-      const result = await res.json()
-      if (!result.success) throw new Error(result.error)
-      setIdeas(prev => prev.map(i => i.id === ideaId ? { ...i, discussion_status: status } : i))
-    } catch {
-      toast.error('שגיאה בעדכון הסטטוס')
-    } finally {
-      setUpdatingId(null)
-    }
-  }
+  const jumpToForm = useCallback(() => {
+    document.getElementById('topic-input')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
 
-  function handleShare() {
-    const url = window.location.href
-    const text = encodeURIComponent(`היי! 📋\n\nהוסיפו נושאים לדיון בישיבת הועד:\n${url}`)
-    window.open(`https://wa.me/?text=${text}`, '_blank')
-  }
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen" dir="rtl">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="animate-spin h-8 w-8 text-[#0D98BA]" />
-          <p className="text-gray-500 text-sm">טוען ישיבה...</p>
-        </div>
-      </div>
-    )
-  }
+  // Status changes belong to the admin view.
+  const ignoreStatusChange = useCallback(() => undefined, [])
 
   if (!meeting) {
+    const loading = agenda.loadState === 'loading'
     return (
-      <div className="flex items-center justify-center min-h-screen" dir="rtl">
-        <p className="text-red-500 font-medium">הישיבה לא נמצאה</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F8FA] px-6 text-center">
+        {loading && <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-[#0D98BA]" />}
+        <p role={loading ? 'status' : 'alert'} className="text-base text-[#4A5B66]">
+          {loading
+            ? t('list.loading')
+            : agenda.loadState === 'not_found'
+              ? t('list.notFound')
+              : t('list.loadError')}
+        </p>
       </div>
     )
   }
 
-  const isClosed = !meeting.is_open || meeting.status === 'closed' || meeting.status === 'completed'
+  const open = isMeetingOpen(meeting)
 
   return (
-    <div className="min-h-screen bg-gray-50" dir="rtl">
-      {/* Header */}
-      <div className="bg-[#003153] text-white px-4 py-5">
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-start justify-between gap-3 mb-1">
-            <h1 className="text-xl font-bold leading-tight">{meeting.title}</h1>
-            <button onClick={handleShare} className="shrink-0 p-1.5 rounded-full hover:bg-white/10 transition-colors">
-              <Share2 className="h-5 w-5" />
-            </button>
+    <div className="min-h-screen bg-[#F5F8FA] text-[#10212B]">
+      <div role="banner" className="bg-[#003153] text-white">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-col gap-px">
+            <span className="text-[13px] leading-[1.3] text-[#B9D9E6]">{t('header.committee')}</span>
+            <h1 className="text-[19px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{meeting.title}</h1>
           </div>
-          <div className="flex items-center gap-4 text-sm text-white/70">
-            {meeting.meeting_date && (
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5" />
-                {format(new Date(meeting.meeting_date), 'PP', { locale: he })}
-              </span>
+          <button
+            type="button"
+            aria-label={t('header.share')}
+            onClick={share}
+            className={cn(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/35',
+              FOCUS_RING
             )}
-            <span className="flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" />
-              {ideas.length} נושאים
+          >
+            <Share2 aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-xl">
+        <div className="m-3">
+          <TopicForm
+            meetingId={meetingId}
+            isOpen={open}
+            onSubmitted={agenda.addSubmitted}
+            onInputChange={agenda.clearFresh}
+          />
+        </div>
+
+        <section className="flex flex-col gap-2.5 px-3 pb-24 pt-1">
+          <div className="flex items-center justify-between gap-2.5 px-1">
+            <h2 className="text-[17px] font-semibold text-[#10212B]">{t('list.title', { count: ideas.length })}</h2>
+            <span className="flex items-center gap-[5px] text-[13px] text-[#4A5B66]">
+              <RefreshCw aria-hidden="true" className="h-[13px] w-[13px]" strokeWidth={2.2} />
+              {t('list.autoRefresh')}
             </span>
           </div>
-        </div>
-      </div>
 
-      <div className="max-w-2xl mx-auto px-4 py-5 space-y-5">
-        {/* Submission form */}
-        {isClosed ? (
-          <div className="bg-white rounded-xl border p-5 text-center text-gray-500">
-            <p className="font-medium">ישיבה זו הסתיימה</p>
-            <p className="text-sm mt-1">לא ניתן להוסיף נושאים חדשים</p>
-          </div>
-        ) : (
-          <div className="bg-white rounded-xl border shadow-sm p-5">
-            <h2 className="font-semibold text-gray-900 mb-4 text-base">+ הוסף נושא לדיון</h2>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-              <div>
-                <Label htmlFor="title" className="text-sm font-medium">
-                  נושא <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="title"
-                  {...register('title')}
-                  placeholder="על מה תרצו לדבר בישיבה?"
-                  className={`mt-1 ${errors.title ? 'border-red-400' : ''}`}
-                  disabled={isSubmitting}
-                />
-                {errors.title && <p className="text-xs text-red-500 mt-1">{errors.title.message}</p>}
-              </div>
-              <div>
-                <Label htmlFor="submitter_name" className="text-sm font-medium">
-                  השם שלך <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="submitter_name"
-                  {...register('submitter_name')}
-                  placeholder="שמך"
-                  className={`mt-1 ${errors.submitter_name ? 'border-red-400' : ''}`}
-                  disabled={isSubmitting}
-                />
-                {errors.submitter_name && <p className="text-xs text-red-500 mt-1">{errors.submitter_name.message}</p>}
-              </div>
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full bg-[#003153] hover:bg-[#002040]"
-              >
-                {isSubmitting ? (
-                  <><Loader2 className="h-4 w-4 animate-spin ml-2" />שולח...</>
-                ) : (
-                  <><Send className="h-4 w-4 ml-2" />הוסף נושא</>
-                )}
-              </Button>
-            </form>
-          </div>
-        )}
+          <SortToggle value={agenda.sort} onChange={agenda.setSort} />
 
-        {/* Ideas list */}
-        <div className="space-y-2">
+          <p className="px-1 text-sm leading-normal text-[#33444F]">{t('list.likeHint')}</p>
+          <p className="flex flex-wrap gap-x-3 gap-y-0.5 px-1 text-[13px] leading-normal text-[#4A5B66]">
+            {STATUS_ORDER.map((status) => (
+              <span key={status} className="inline-flex items-center gap-[5px] whitespace-nowrap">
+                <span aria-hidden="true" className={cn(STATUS_DOT_CLASS, STATUS_STYLES[status].dot)} />
+                <strong className="font-bold text-[#33444F]">{t(`status.${status}`)}</strong>
+                {' · '}
+                {t(`statusMeaning.${status}`)}
+              </span>
+            ))}
+          </p>
+
           {ideas.length === 0 ? (
-            <p className="text-center text-gray-400 py-8 text-sm">עדיין לא נוספו נושאים לדיון</p>
+            <p className="px-4 py-10 text-center text-[15px] leading-normal text-[#4A5B66]">{t('list.empty')}</p>
           ) : (
-            ideas.map((idea, index) => {
-              const status = (idea.discussion_status ?? 'pending') as keyof typeof STATUS_CONFIG
-              const statusCfg = STATUS_CONFIG[status]
-              return (
-                <div key={idea.id} className="bg-white rounded-xl border shadow-sm p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-xs text-gray-400 font-mono shrink-0">{index + 1}.</span>
-                        <p className="font-medium text-gray-900 text-sm leading-snug">{idea.title}</p>
-                      </div>
-                      {idea.submitter_name && (
-                        <p className="text-xs text-gray-400 mr-5">{idea.submitter_name}</p>
-                      )}
-                    </div>
-                    <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <Badge className={`text-xs border ${statusCfg.className}`}>
-                        {statusCfg.label}
-                      </Badge>
-                      {isAdmin && (
-                        <div className="flex gap-1">
-                          {(['pending', 'discussed', 'decided'] as const).map(s => (
-                            <button
-                              key={s}
-                              onClick={() => updateStatus(idea.id, s)}
-                              disabled={updatingId === idea.id || status === s}
-                              className={`text-[10px] px-1.5 py-0.5 rounded border transition-all
-                                ${status === s
-                                  ? STATUS_CONFIG[s].className + ' font-semibold'
-                                  : 'bg-white text-gray-400 border-gray-200 hover:border-gray-400'
-                                }
-                                disabled:opacity-50`}
-                            >
-                              {STATUS_CONFIG[s].label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )
-            })
+            ideas.map((idea) => (
+              <TopicCard
+                key={idea.id}
+                idea={idea}
+                mode="parent"
+                isMine={agenda.myIds.has(idea.id)}
+                isFresh={idea.id === agenda.freshId}
+                likeEnabled={canLike(idea, meeting)}
+                onToggleLike={agenda.toggleLike}
+                onStatusChange={ignoreStatusChange}
+              />
+            ))
           )}
-        </div>
+        </section>
       </div>
+
+      {open && showJump && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center">
+          <button
+            type="button"
+            onClick={jumpToForm}
+            className={cn(
+              'pointer-events-auto flex h-[52px] items-center gap-2 rounded-full bg-[#003153] px-[22px] text-base font-bold text-white shadow-[0_6px_18px_rgba(0,49,83,0.32)]',
+              FOCUS_RING
+            )}
+          >
+            <PencilLine aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.2} />
+            {t('list.writeTopic')}
+          </button>
+        </div>
+      )}
     </div>
   )
 }
