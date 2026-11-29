@@ -41,7 +41,7 @@ test.describe('Meeting topic replies — parent view', () => {
 
     const thread = card(page, 'i2')
     await expect(thread.getByText('ועד ההורים')).toBeVisible()
-    await expect(thread.getByText('מנהל', { exact: true })).toBeVisible()
+    await expect(thread.getByText('תגובה רשמית', { exact: true })).toBeVisible()
     await expect(thread.getByText('הועבר לאב הבית, מחכים להצעת מחיר. נעדכן עד 10.12.')).toBeVisible()
     await expect(thread.getByText(/השיב ·/)).toBeVisible()
 
@@ -52,7 +52,7 @@ test.describe('Meeting topic replies — parent view', () => {
   test('parent has no reply actions', async ({ page }) => {
     await open(page)
 
-    await expect(page.getByRole('button', { name: 'השב', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'תגובה', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'עריכה', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'מחיקה', exact: true })).toHaveCount(0)
   })
@@ -103,14 +103,14 @@ test.describe('Meeting topic replies — admin view', () => {
   let stub: AgendaStub
 
   const replyButton = (page: Page, id: string) =>
-    card(page, id).getByRole('button', { name: 'השב', exact: true })
-  const send = (page: Page) => page.getByRole('button', { name: 'שליחת תגובה' })
+    card(page, id).getByRole('button', { name: 'תגובה', exact: true })
+  const send = (page: Page) => page.getByRole('button', { name: 'פרסום תשובה' })
 
   test.beforeEach(async ({ context }) => {
     await loginAsAdminCookie(context)
   })
 
-  test('admin replies from השב', async ({ page }) => {
+  test('admin replies from תגובה', async ({ page }) => {
     stub = await open(page)
 
     await replyButton(page, 'i1').click()
@@ -196,13 +196,15 @@ test.describe('Meeting topic replies — admin view', () => {
 
     await card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true }).click()
     await expect(field(page)).toBeVisible()
-    await expect(card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true })).toBeVisible()
+    // Both ways out say "לא עכשיו": the ✕ in the header and the button in the action row.
+    await expect(card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true })).toHaveCount(2)
     await expect(card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true })).toHaveCount(0)
 
-    // A composer opened with השב keeps the plain label.
-    await card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true }).click()
+    // A composer opened with תגובה keeps the plain label on both.
+    await card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true }).last().click()
     await replyButton(page, 'i1').click()
-    await expect(card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true })).toBeVisible()
+    await expect(card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true })).toHaveCount(2)
+    await expect(card(page, 'i1').getByRole('button', { name: 'לא עכשיו', exact: true })).toHaveCount(0)
   })
 
   test('undo closes an empty nudge composer', async ({ page }) => {
@@ -210,7 +212,8 @@ test.describe('Meeting topic replies — admin view', () => {
 
     await card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true }).click()
     await expect(field(page)).toBeVisible()
-    await page.getByRole('button', { name: 'ביטול', exact: true }).click()
+    // The undo bar's button, not a "ביטול" in a composer.
+    await page.getByTestId('undo-bar').getByRole('button', { name: 'ביטול', exact: true }).click()
 
     await expect(field(page)).toHaveCount(0)
   })
@@ -272,6 +275,91 @@ test.describe('Meeting topic replies — admin view', () => {
     await expect(card(page, 'i1').getByText(/השיב ·/)).toHaveCount(0)
   })
 
+  test('reply composer spans the card with one focus ring', async ({ page }) => {
+    stub = await open(page)
+
+    await replyButton(page, 'i1').click()
+    await expect(field(page)).toBeFocused()
+
+    const fieldBox = await field(page).boundingBox()
+    const cardBox = await card(page, 'i1').boundingBox()
+    expect(fieldBox).not.toBeNull()
+    expect(cardBox).not.toBeNull()
+    // 28px is the card's inline padding: the field takes (nearly) all the room inside it.
+    expect(fieldBox!.width).toBeGreaterThanOrEqual(0.9 * (cardBox!.width - 28))
+
+    // The ring belongs to the box around the field, not to the field itself.
+    const style = await field(page).evaluate((el) => {
+      const computed = getComputedStyle(el)
+      return { border: computed.borderTopWidth, outline: computed.outlineStyle }
+    })
+    expect(style).toEqual({ border: '0px', outline: 'none' })
+
+    // The teal ring is on the box while the field has focus…
+    const box = field(page).locator('xpath=..')
+    const shadow = () => box.evaluate((el) => getComputedStyle(el).boxShadow)
+    await expect.poll(shadow).toContain('rgba(13, 152, 186, 0.15)')
+    // …and leaves it when focus moves to a button inside, which shows its own ring instead.
+    await page.keyboard.press('Tab')
+    const cancel = card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true }).last()
+    await expect(cancel).toBeFocused()
+    await expect.poll(shadow).not.toContain('13, 152, 186')
+    const outline = await cancel.evaluate((el) => {
+      const computed = getComputedStyle(el)
+      return { style: computed.outlineStyle, width: computed.outlineWidth, color: computed.outlineColor }
+    })
+    expect(outline).toEqual({ style: 'solid', width: '2px', color: 'rgb(10, 127, 156)' })
+  })
+
+  test('focus goes back to the card when the composer closes', async ({ page }) => {
+    stub = await open(page)
+
+    // Cancel: back to "תגובה".
+    await replyButton(page, 'i1').click()
+    await expect(field(page)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveCount(0)
+    await expect(replyButton(page, 'i1')).toBeFocused()
+
+    // Publish: the reply button is gone, so "עריכה" under the new reply.
+    await replyButton(page, 'i1').click()
+    await field(page).fill('תשובה לבדיקת המיקוד')
+    await send(page).click()
+    const edit = card(page, 'i1').getByRole('button', { name: 'עריכה', exact: true })
+    await expect(edit).toBeVisible()
+    await expect(edit).toBeFocused()
+
+    // Cancelling an edit: back to "עריכה".
+    await edit.click()
+    await expect(field(page)).toBeFocused()
+    await card(page, 'i1').getByRole('button', { name: 'ביטול', exact: true }).last().click()
+    await expect(edit).toBeFocused()
+  })
+
+  test('the untouched nudge composer leaves focus where it was', async ({ page }) => {
+    stub = await open(page)
+
+    const decided = card(page, 'i1').getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: 'טופל', exact: true })
+    await decided.click()
+    await expect(field(page)).toBeVisible()
+    await expect(field(page)).not.toBeFocused()
+
+    // Undo closes the nudge. Nobody was in it, so nothing is focused for them.
+    await page.getByTestId('undo-bar').getByRole('button').click()
+    await expect(field(page)).toHaveCount(0)
+    await expect(replyButton(page, 'i1')).toBeVisible()
+    await expect(replyButton(page, 'i1')).not.toBeFocused()
+  })
+
+  test('editing shows the edit title', async ({ page }) => {
+    stub = await open(page)
+
+    await card(page, 'i2').getByRole('button', { name: 'עריכה', exact: true }).click()
+
+    await expect(card(page, 'i2').getByText('עריכת התגובה', { exact: true })).toBeVisible()
+    await expect(card(page, 'i2').getByText('גלויה לכל ההורים שיש להם את הקישור', { exact: true })).toBeVisible()
+  })
+
   test('only one composer at a time', async ({ page }) => {
     stub = await open(page)
 
@@ -310,5 +398,27 @@ test.describe('Meeting topic replies — layout', () => {
       })
     )
     expect(outside.every((count) => count === 0)).toBe(true)
+  })
+
+  test('reply composer and thread fit at 320px in russian', async ({ page, context }) => {
+    await loginAsAdminCookie(context)
+    await open(page, undefined, 'ru')
+
+    await card(page, 'i1').getByRole('button', { name: 'Ответить', exact: true }).click()
+    await expect(page.locator('#reply-input')).toBeFocused()
+    // Long enough to bring the counter into the action row.
+    await page.locator('#reply-input').fill('я'.repeat(480))
+
+    for (const id of ['i1', 'i2']) {
+      const outside = await card(page, id).evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return Array.from(el.querySelectorAll('button, textarea, [data-testid="reply-thread"] *')).filter((node) => {
+          const rect = node.getBoundingClientRect()
+          return rect.width > 0 && (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)
+        }).length
+      })
+      expect(outside).toBe(0)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   })
 })

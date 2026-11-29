@@ -3107,7 +3107,12 @@
     "header": {
       "committee": "ועד ההורים",
       "share": "שיתוף בוואטסאפ",
-      "adminBadge": "מחובר כמנהל"
+      "adminBadge": "מחובר כמנהל",
+      "whenToday": "היום",
+      "whenTomorrow": "מחר",
+      "whenInDays": "{count, plural, two {בעוד יומיים} other {בעוד # ימים}}",
+      "live": "מתעדכן",
+      "back": "חזרה"
     },
     "form": {
       "nameLabel": "השם שלך",
@@ -3129,7 +3134,9 @@
       "errorTooFast": "שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות",
       "closedTitle": "הרשימה סגורה לנושאים חדשים",
       "closedBody": "אפשר להמשיך לעקוב כאן אחרי הסטטוס",
-      "addTopicRow": "הוספת נושא"
+      "addTopicRow": "הוספת נושא",
+      "newTopicTitle": "נושא חדש לשיחה",
+      "close": "סגירה"
     },
     "list": {
       "title": "כל הנושאים · {count}",
@@ -3144,7 +3151,9 @@
       "loading": "טוען…",
       "loadError": "שגיאה בטעינת הנושאים",
       "notFound": "הרשימה לא נמצאה",
-      "writeTopic": "כתיבת נושא"
+      "writeTopic": "כתיבת נושא",
+      "sortAria": "סדר הרשימה: {sort}",
+      "legendAria": "מה המצבים אומרים"
     },
     "status": {
       "pending": "חדש",
@@ -3164,7 +3173,9 @@
       "ariaClosed": "הנושא נסגר ({countText})",
       "ariaListClosed": "הרשימה סגורה ({countText})",
       "error": "לא הצלחנו לשמור, נסו שוב",
-      "tooFast": "יותר מדי לחיצות, נסו שוב בעוד רגע"
+      "tooFast": "יותר מדי לחיצות, נסו שוב בעוד רגע",
+      "readonlyCaption": "תמכו",
+      "parentsCaption": "{count, plural, one {הורה} other {הורים}}"
     },
     "admin": {
       "filterLabel": "סינון לפי סטטוס",
@@ -3189,13 +3200,13 @@
       "author": "ועד ההורים",
       "adminBadge": "מנהל",
       "repliedAt": "השיב · {when}",
-      "replyButton": "השב",
+      "replyButton": "תגובה",
       "placeholder": "כתבו תגובה להורים…",
       "nudgePlaceholder": "כתבו להורים מה הוחלט…",
       "inputLabel": "תגובה להורים",
-      "send": "שליחת תגובה",
+      "send": "פרסום תשובה",
       "sending": "שולח…",
-      "publicNote": "התגובה גלויה לכל מי שיש לו את הקישור",
+      "publicNote": "גלויה לכל ההורים שיש להם את הקישור",
       "cancel": "ביטול",
       "edit": "עריכה",
       "delete": "מחיקה",
@@ -3208,7 +3219,10 @@
       "saveError": "לא הצלחנו לשמור את התגובה",
       "dismiss": "לא עכשיו",
       "avatarLetter": "ו",
-      "deleteError": "לא הצלחנו למחוק את התגובה"
+      "deleteError": "לא הצלחנו למחוק את התגובה",
+      "composerTitle": "תגובה לנושא",
+      "editTitle": "עריכת התגובה",
+      "official": "תגובה רשמית"
     }
   }
 }

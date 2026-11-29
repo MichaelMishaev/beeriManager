@@ -31,18 +31,21 @@ const DETAIL = 'admin.records.meetings.detail'
 // Keys Tasks 6-8 read. Listed here so a rename in one file cannot slip through.
 const AGENDA_KEYS = [
   'header.committee', 'header.share', 'header.adminBadge',
+  'header.whenToday', 'header.whenTomorrow', 'header.whenInDays', 'header.live', 'header.back',
   'form.nameLabel', 'form.namePlaceholder', 'form.sendingAs', 'form.changeName',
   'form.topicLabel', 'form.topicPlaceholder', 'form.charsLeft', 'form.charsLimit',
   'form.submit', 'form.submitting', 'form.privacy', 'form.sent',
   'form.errorName', 'form.errorTopicEmpty', 'form.errorTopicShort', 'form.errorSubmit', 'form.errorTooFast',
   'form.closedTitle', 'form.closedBody', 'form.addTopicRow',
+  'form.newTopicTitle', 'form.close',
   'list.title', 'list.autoRefresh', 'list.sortLabel', 'list.sortNew', 'list.sortTop',
   'list.likeHint', 'list.empty', 'list.emptyFilter', 'list.mine',
   'list.loading', 'list.loadError', 'list.notFound', 'list.writeTopic',
+  'list.sortAria', 'list.legendAria',
   'status.pending', 'status.discussed', 'status.decided',
   'statusMeaning.pending', 'statusMeaning.discussed', 'statusMeaning.decided',
   'like.button', 'like.count', 'like.ariaLike', 'like.ariaUnlike', 'like.ariaClosed', 'like.ariaListClosed',
-  'like.error', 'like.tooFast',
+  'like.error', 'like.tooFast', 'like.readonlyCaption', 'like.parentsCaption',
   'admin.filterLabel', 'admin.filterAll', 'admin.statusGroup', 'admin.rank',
   'admin.statusChanged', 'admin.undo', 'admin.statusError',
   'admin.shareWhatsApp', 'admin.copy', 'admin.copied', 'admin.copyFailed',
@@ -53,6 +56,7 @@ const AGENDA_KEYS = [
   'reply.edit', 'reply.delete', 'reply.deleteConfirm', 'reply.required',
   'reply.charsLeft', 'reply.limitReached', 'reply.saved', 'reply.deleted', 'reply.saveError',
   'reply.dismiss', 'reply.avatarLetter', 'reply.deleteError',
+  'reply.composerTitle', 'reply.editTitle', 'reply.official',
 ]
 
 test.describe('meeting agenda translations', () => {

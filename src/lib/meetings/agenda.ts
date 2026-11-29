@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Meeting, MeetingIdea } from '@/types'
+import type { DiscussionStatus, Meeting, MeetingIdea } from '@/types'
 
 // Pure agenda helpers shared by the meeting topics API and the public page.
 
@@ -127,6 +127,25 @@ export function mergePolledIdeas(
     if (!localIdea) return { ...idea }
     return { ...idea, likes_count: localIdea.likes_count, liked_by_me: localIdea.liked_by_me }
   })
+}
+
+export type StatusFilter = DiscussionStatus | 'all'
+
+// Keeps the input order. Ids in keptIds stay visible whatever their status.
+export function filterIdeas(
+  ideas: readonly MeetingIdea[],
+  filter: StatusFilter,
+  keptIds: ReadonlySet<string>
+): MeetingIdea[] {
+  return ideas.filter(
+    (idea) => filter === 'all' || idea.discussion_status === filter || keptIds.has(idea.id)
+  )
+}
+
+export function countByStatus(ideas: readonly MeetingIdea[]): Record<StatusFilter, number> {
+  const counts: Record<StatusFilter, number> = { all: ideas.length, pending: 0, discussed: 0, decided: 0 }
+  for (const idea of ideas) counts[idea.discussion_status] += 1
+  return counts
 }
 
 /** The query parameter that points a meeting link at one topic. */

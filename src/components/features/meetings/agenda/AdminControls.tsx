@@ -1,103 +1,64 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Copy, Share2 } from 'lucide-react'
+import { motion, useIsPresent } from 'framer-motion'
+import { Copy, MessageCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { toast } from '@/hooks/use-toast'
+import { UNDO_MS } from '@/lib/meetings/agenda'
 import { cn } from '@/lib/utils'
-import type { DiscussionStatus, MeetingIdea } from '@/types'
-import { STATUS_DOT_CLASS, STATUS_ORDER, STATUS_STYLES } from './TopicCard'
-import type { StatusFilter } from './useAdminControls'
+import { Button } from './ui/Button'
+import { FOCUS_RING_ON_DARK } from './ui/styles'
 
 // The admin-only parts of the meeting topics page.
-
-const FOCUS_RING =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]'
 
 const COPIED_MS = 2500
 const ERROR_TOAST_MS = 4000
 
-// The status dot on a selected (dark) tile.
-const TILE_DOT_ON: Record<DiscussionStatus, string> = {
-  pending: 'border-[#FFBA00] bg-transparent',
-  discussed: 'border-[#5CC4DE] bg-[#5CC4DE]',
-  decided: 'border-white bg-white',
-}
-
-interface FilterTilesProps {
-  ideas: MeetingIdea[]
-  value: StatusFilter
-  onChange: (value: StatusFilter) => void
-}
-
-export function FilterTiles({ ideas, value, onChange }: FilterTilesProps) {
-  const t = useTranslations('meetingAgenda')
-  const options: readonly StatusFilter[] = ['all', ...STATUS_ORDER]
-
-  return (
-    <div
-      role="group"
-      aria-label={t('admin.filterLabel')}
-      className="grid grid-cols-4 gap-1.5 px-3 py-2"
-    >
-      {options.map((option) => {
-        const selected = option === value
-        const count =
-          option === 'all' ? ideas.length : ideas.filter((idea) => idea.discussion_status === option).length
-        return (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(option)}
-            className={cn(
-              'flex h-12 min-w-0 flex-col items-center justify-center rounded-[10px] border-[1.5px] px-1',
-              FOCUS_RING,
-              selected ? 'border-[#003153] bg-[#003153] text-white' : 'border-[#DDE5EA] bg-white text-[#10212B]'
-            )}
-          >
-            <span className="text-lg font-bold leading-[1.15]">{count}</span>
-            <span className="flex max-w-full items-center gap-1 whitespace-nowrap text-xs font-medium">
-              {option !== 'all' && (
-                <span
-                  aria-hidden="true"
-                  className={cn(STATUS_DOT_CLASS, selected ? TILE_DOT_ON[option] : STATUS_STYLES[option].dot)}
-                />
-              )}
-              <span className="truncate">{option === 'all' ? t('admin.filterAll') : t(`status.${option}`)}</span>
-            </span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 interface UndoBarProps {
   statusLabel: string
   onUndo: () => void
+  /** Changes with each status change, so the countdown starts again. */
+  offerKey?: number
 }
 
-export function UndoBar({ statusLabel, onUndo }: UndoBarProps) {
+// The toast that follows a status change. The parent animates it in and out.
+export function UndoBar({ statusLabel, onUndo, offerKey = 0 }: UndoBarProps) {
   const t = useTranslations('meetingAgenda')
+  // False while the parent animates the toast out: it must not take a tap then.
+  const present = useIsPresent()
 
   return (
     <div
       role="status"
       data-testid="undo-bar"
-      className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-[#10212B] p-0.5 ps-3.5 text-white shadow-[0_6px_18px_rgba(0,49,83,0.3)]"
+      className={cn(
+        'relative flex min-h-[52px] items-center justify-between gap-2.5 rounded-ag-md bg-ag-ink p-1 ps-3.5 text-white shadow-ag-3',
+        !present && 'pointer-events-none'
+      )}
     >
       <span className="text-sm leading-[1.4]">{t('admin.statusChanged', { status: statusLabel })}</span>
       <button
         type="button"
         onClick={onUndo}
+        tabIndex={present ? undefined : -1}
         className={cn(
-          'h-11 min-w-[64px] shrink-0 rounded-[10px] bg-white/[0.14] px-3 text-sm font-bold text-[#FFD27A]',
-          FOCUS_RING
+          'h-11 min-w-[64px] shrink-0 rounded-ag-sm bg-white/[0.12] px-3.5 text-sm font-bold text-ag-gold transition-[background-color,transform] duration-150 hover:bg-white/20 active:scale-[.97]',
+          FOCUS_RING_ON_DARK
         )}
       >
         {t('admin.undo')}
       </button>
+      {/* Runs out as the offer does. It shrinks towards the end of the line. */}
+      <motion.span
+        key={offerKey}
+        data-countdown
+        aria-hidden="true"
+        initial={{ scaleX: 1 }}
+        animate={{ scaleX: 0 }}
+        transition={{ duration: UNDO_MS / 1000, ease: 'linear' }}
+        className="pointer-events-none absolute inset-x-3 bottom-0 h-0.5 origin-right rounded-sm bg-white/35 ltr:origin-left"
+      />
     </div>
   )
 }
@@ -139,28 +100,14 @@ export function AdminShareBar({ url, shareText }: AdminShareBarProps) {
 
   return (
     <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={shareOnWhatsApp}
-        className={cn(
-          'flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#003153] px-2 text-[15px] font-bold text-white',
-          FOCUS_RING
-        )}
-      >
-        <Share2 aria-hidden="true" className="h-[17px] w-[17px] shrink-0" />
+      <Button onClick={shareOnWhatsApp} className="h-[50px] min-w-0 flex-1 px-3">
+        <MessageCircle aria-hidden="true" className="size-[18px] shrink-0" />
         <span className="truncate">{t('admin.shareWhatsApp')}</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => void copyLink()}
-        className={cn(
-          'flex h-11 min-w-[92px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#C5D2DA] bg-white px-2 text-sm font-bold text-[#003153]',
-          FOCUS_RING
-        )}
-      >
-        <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
+      </Button>
+      <Button variant="outline" onClick={() => void copyLink()} className="h-[50px] min-w-[104px] px-3">
+        <Copy aria-hidden="true" className="size-[17px] shrink-0" />
         <span aria-live="polite">{copied ? t('admin.copied') : t('admin.copy')}</span>
-      </button>
+      </Button>
     </div>
   )
 }

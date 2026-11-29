@@ -18,7 +18,22 @@ const tile = (page: Page, label: string) =>
   page.getByRole('group', { name: 'סינון לפי סטטוס' }).getByRole('button', { name: label })
 const statusButton = (page: Page, id: string, label: string) =>
   card(page, id).getByRole('group', { name: 'סטטוס' }).getByRole('button', { name: label, exact: true })
+const sortChip = (page: Page) => page.getByTestId('sort-chip')
 const undoBar = (page: Page) => page.getByTestId('undo-bar')
+// Ends the animations that are running. After page.clock.runFor() the page's
+// clock is ahead of the browser's animation timeline by the time that was run,
+// and framer-motion starts its fade-out on the page's clock: the fade would
+// only begin once real time has caught up (5s here). Real users have one clock.
+const finishAnimations = (page: Page) =>
+  page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      try {
+        animation.finish()
+      } catch {
+        // An endless animation can't be finished.
+      }
+    }
+  })
 const sent = (stub: AgendaStub, method: string) => stub.requests.filter((r) => r.method === method)
 const order = (page: Page) =>
   cards(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-idea-id')))
@@ -41,7 +56,7 @@ test.describe('Meeting topics page — admin view', () => {
   })
 
   test('admin defaults to most important with ranks and count chips and no like button', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'הכי חשובים' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'top')
     expect(await order(page)).toEqual(['i2', 'i4', 'i1', 'i3'])
 
     const ids = ['i2', 'i4', 'i1', 'i3']
@@ -49,12 +64,12 @@ test.describe('Meeting topics page — admin view', () => {
       await expect(rank(page, id)).toHaveText(String(index + 1))
     }
 
-    await expect(page.getByText('14 הורים')).toBeVisible()
+    await expect(card(page, 'i2').getByTestId('like-chip')).toContainText('14')
     await expect(page.getByRole('button', { name: 'גם לי חשוב' })).toHaveCount(0)
     await expect(page.getByTestId('like-button')).toHaveCount(0)
   })
 
-  test('filter tiles show counts and filter the list', async ({ page }) => {
+  test('filter chips show counts and filter the list', async ({ page }) => {
     await expect(tile(page, 'הכול')).toHaveAttribute('aria-pressed', 'true')
     await expect(tile(page, 'הכול')).toContainText('4')
     await expect(tile(page, 'חדש')).toContainText('2')
@@ -64,6 +79,20 @@ test.describe('Meeting topics page — admin view', () => {
     await expect.poll(() => order(page)).toEqual(['i1', 'i3'])
     await expect(rank(page, 'i1')).toHaveText('1')
     await expect(rank(page, 'i3')).toHaveText('2')
+  })
+
+  test('a status change under a filter keeps the card until the filter changes', async ({ page }) => {
+    await tile(page, 'חדש').click()
+    await expect.poll(() => order(page)).toEqual(['i1', 'i3'])
+
+    await statusButton(page, 'i1', 'טופל').click()
+    await expect(statusButton(page, 'i1', 'טופל')).toHaveAttribute('aria-pressed', 'true')
+    await expect(tile(page, 'חדש')).toContainText('1')
+    expect(await order(page)).toEqual(['i1', 'i3'])
+
+    await tile(page, 'הכול').click()
+    await tile(page, 'חדש').click()
+    await expect.poll(() => order(page)).toEqual(['i3'])
   })
 
   test('status change patches immediately and undo restores it', async ({ page }) => {
@@ -85,8 +114,21 @@ test.describe('Meeting topics page — admin view', () => {
     await statusButton(page, 'i1', 'טופל').click()
     await expect(undoBar(page)).toContainText('הסטטוס שונה ל״טופל״')
     await page.clock.runFor(5000)
-    await expect(undoBar(page)).toHaveCount(0)
+    await expect(async () => {
+      await finishAnimations(page)
+      expect(await undoBar(page).count()).toBe(0)
+    }).toPass({ timeout: 5000 })
     expect(sent(stub, 'PATCH')).toHaveLength(3)
+  })
+
+  test('undo toast shows a countdown and springs away after undo', async ({ page }) => {
+    await statusButton(page, 'i1', 'בטיפול').click()
+
+    await expect(undoBar(page)).toBeVisible()
+    await expect(undoBar(page).locator('[data-countdown]')).toHaveCount(1)
+
+    await undoBar(page).getByRole('button', { name: 'ביטול' }).click()
+    await expect(undoBar(page)).toHaveCount(0)
   })
 
   test('copy link failure shows a message and keeps the label', async ({ page }) => {
@@ -114,14 +156,19 @@ test.describe('Meeting topics page — admin view', () => {
     await expect(page.getByRole('button', { name: 'העתקה' })).toBeVisible()
   })
 
-  test('admin form is collapsed behind one row', async ({ page }) => {
-    await expect(page.locator('#topic-input')).toBeHidden()
-    await page.getByRole('button', { name: 'הוספת נושא' }).click()
-    await expect(page.locator('#topic-input')).toBeVisible()
+  test('admin composer starts as one line', async ({ page }) => {
+    const topic = page.locator('#topic-input')
+    const submit = page.getByRole('button', { name: 'שליחה', exact: true })
+    await expect(topic).toBeVisible()
+    await expect(topic).toHaveAttribute('placeholder', 'הוספת נושא')
+    await expect(submit).toHaveCount(0)
+
+    await topic.click()
+    await expect(submit).toBeVisible()
   })
 
   test('like endpoint is never called from the admin view', async ({ page }) => {
-    await card(page, 'i1').getByText('9 הורים').click()
+    await card(page, 'i1').getByTestId('like-chip').click()
     await card(page, 'i2').click({ position: { x: 20, y: 20 } })
     await statusButton(page, 'i3', 'בטיפול').click()
     await expect.poll(() => sent(stub, 'PATCH').length).toBe(1)

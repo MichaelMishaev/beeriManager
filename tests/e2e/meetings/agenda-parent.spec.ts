@@ -27,20 +27,25 @@ const cards = (page: Page) => page.getByTestId('topic-card')
 const card = (page: Page, id: string) => page.locator(`[data-testid="topic-card"][data-idea-id="${id}"]`)
 const like = (page: Page, id: string) => card(page, id).getByTestId('like-button')
 const likeCount = (page: Page, id: string) => card(page, id).getByTestId('like-count')
+const sortChip = (page: Page) => page.getByTestId('sort-chip')
 const submit = (page: Page) => page.getByRole('button', { name: 'שליחה', exact: true })
 const sent = (stub: AgendaStub, method: string) => stub.requests.filter((r) => r.method === method)
 const order = (page: Page) =>
   cards(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-idea-id')))
 
+// The composer is one line until the topic field is focused; the name field
+// and the send button only exist once it is open.
 async function send(page: Page, name: string, topic: string) {
-  await page.locator('#name-input').fill(name)
+  await page.locator('#topic-input').click()
   await page.locator('#topic-input').fill(topic)
+  await page.locator('#name-input').fill(name)
   await submit(page).click()
 }
 
 test.describe('Meeting topics page — parent view', () => {
   test('empty submit shows both field errors and sends nothing', async ({ page }) => {
     const stub = await open(page)
+    await page.locator('#topic-input').click()
     await submit(page).click()
 
     await expect(page.getByText('צריך למלא שם')).toBeVisible()
@@ -77,18 +82,20 @@ test.describe('Meeting topics page — parent view', () => {
     const first = cards(page).first()
     await expect(first).toContainText(TOPIC)
     await expect(first.getByText('שלך', { exact: true })).toBeVisible()
-    await expect(first).toHaveCSS('border-top-width', '2px')
+    await expect(first).toHaveAttribute('data-fresh', 'true')
     await expect(page.getByText(`שולח/ת בשם ${NAME}`)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'חדשים' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'new')
 
     await page.reload()
     await expect(cards(page).first()).toContainText(TOPIC)
+    await page.locator('#topic-input').click()
     await expect(page.getByText(`שולח/ת בשם ${NAME}`)).toBeVisible()
     await expect(cards(page).first().getByText('שלך', { exact: true })).toBeVisible()
   })
 
   test('enter in the topic sends', async ({ page }) => {
     const stub = await open(page)
+    await page.locator('#topic-input').click()
     await page.locator('#name-input').fill(NAME)
     await page.locator('#topic-input').fill(TOPIC)
     await page.locator('#topic-input').press('Enter')
@@ -110,6 +117,7 @@ test.describe('Meeting topics page — parent view', () => {
 
   test('inputs are at least 16px and controls at least 44px', async ({ page }) => {
     await open(page)
+    await page.locator('#topic-input').click()
 
     for (const id of ['#name-input', '#topic-input']) {
       const size = await page.locator(id).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
@@ -119,8 +127,8 @@ test.describe('Meeting topics page — parent view', () => {
     const controls = [
       like(page, 'i1'),
       like(page, 'i4'),
-      page.getByRole('button', { name: 'חדשים' }),
-      page.getByRole('button', { name: 'הכי חשובים' }),
+      sortChip(page),
+      page.getByRole('group', { name: 'סינון לפי סטטוס' }).getByRole('button', { name: 'הכול' }),
       submit(page),
       page.getByRole('button', { name: 'שיתוף בוואטסאפ' }),
     ]
@@ -176,6 +184,7 @@ test.describe('Meeting topics page — parent view', () => {
 
     await expect(like(page, 'i4')).toHaveAttribute('aria-disabled', 'true')
     await expect(like(page, 'i4')).toHaveAttribute('aria-pressed', 'false')
+    await expect(like(page, 'i4')).toContainText('תמכו')
     await like(page, 'i4').click({ force: true })
     await page.clock.runFor(1000)
 
@@ -185,12 +194,41 @@ test.describe('Meeting topics page — parent view', () => {
 
   test('sort defaults to newest and can switch to most liked', async ({ page }) => {
     await open(page)
-    await expect(page.getByRole('button', { name: 'חדשים' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'new')
     expect(await order(page)).toEqual(['i1', 'i2', 'i3', 'i4'])
 
-    await page.getByRole('button', { name: 'הכי חשובים' }).click()
-    await expect(page.getByRole('button', { name: 'הכי חשובים' })).toHaveAttribute('aria-pressed', 'true')
+    await sortChip(page).click()
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'top')
     await expect.poll(() => order(page)).toEqual(['i2', 'i4', 'i1', 'i3'])
+  })
+
+  test('sixty topics keep every card across sort and filter changes', async ({ page }) => {
+    const base = buildIdeas()
+    const start = Date.parse('2026-11-29T06:00:00Z')
+    const ideas = Array.from({ length: 60 }, (_, i) => ({
+      ...base[i % 4],
+      id: `many-${i}`,
+      likes_count: i % 17,
+      created_at: new Date(start + i * 60_000).toISOString(),
+    }))
+    const errors: string[] = []
+    // With service workers blocked, the PWA updater throws "reading 'waiting'": not this page's.
+    page.on('pageerror', (error) => {
+      if (!error.message.includes("'waiting'")) errors.push(error.message)
+    })
+    await open(page, { ideas })
+    const filter = page.getByRole('group', { name: 'סינון לפי סטטוס' })
+
+    await sortChip(page).click()
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'top')
+    await sortChip(page).click()
+    await expect(sortChip(page)).toHaveAttribute('data-sort', 'new')
+    await filter.getByRole('button', { name: 'חדש' }).click()
+    await filter.getByRole('button', { name: 'הכול' }).click()
+
+    await expect(cards(page)).toHaveCount(60)
+    expect(await order(page)).toEqual(ideas.map((idea) => idea.id).reverse())
+    expect(errors).toEqual([])
   })
 
   test('own like does not reorder until the next poll', async ({ page }) => {
@@ -198,7 +236,7 @@ test.describe('Meeting topics page — parent view', () => {
     // if the list re-sorted on the like.
     const seeded = buildIdeas().map((idea) => (idea.id === 'i1' ? { ...idea, likes_count: 10 } : idea))
     const stub = await open(page, { ideas: seeded })
-    await page.getByRole('button', { name: 'הכי חשובים' }).click()
+    await sortChip(page).click()
     await expect.poll(() => order(page)).toEqual(['i2', 'i4', 'i1', 'i3'])
 
     await like(page, 'i1').click()
@@ -263,9 +301,9 @@ test.describe('Meeting topics page — parent view', () => {
 
     await expect(page.getByText('הרשימה סגורה לנושאים חדשים')).toBeVisible()
     await expect(page.locator('#topic-input')).toHaveCount(0)
-    await expect(page.getByText('לחצו ״גם לי חשוב״ על נושאים שחשובים גם לכם')).toHaveCount(0)
     await expect(like(page, 'i1')).toHaveAttribute('aria-label', 'הרשימה סגורה (9 הורים)')
     await expect(like(page, 'i4')).toHaveAttribute('aria-label', 'הנושא נסגר (11 הורים)')
+    await expect(like(page, 'i1')).toContainText('תמכו')
     const likes = page.getByTestId('like-button')
     await expect(likes).toHaveCount(4)
     for (const button of await likes.all()) {

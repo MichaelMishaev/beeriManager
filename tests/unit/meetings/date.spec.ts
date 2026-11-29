@@ -1,5 +1,34 @@
 import { test, expect } from '@playwright/test'
-import { localInputToIso, meetingDay } from '../../../src/lib/meetings/date'
+import { localInputToIso, meetingCountdown, meetingDay } from '../../../src/lib/meetings/date'
+
+test.describe('meeting countdown', () => {
+  // 12:00 on 29 November in Israel
+  const now = new Date('2026-11-29T10:00:00Z')
+
+  test('today, tomorrow and up to 14 days ahead', () => {
+    expect(meetingCountdown('2026-11-29T17:00:00Z', now)).toEqual({ kind: 'today' })
+    expect(meetingCountdown('2026-11-30T17:00:00Z', now)).toEqual({ kind: 'tomorrow' })
+    expect(meetingCountdown('2026-12-01T17:00:00Z', now)).toEqual({ kind: 'inDays', days: 2 })
+    expect(meetingCountdown('2026-12-13T17:00:00Z', now)).toEqual({ kind: 'inDays', days: 14 })
+  })
+
+  test('nothing for a far, past or invalid date', () => {
+    expect(meetingCountdown('2026-12-14T17:00:00Z', now)).toBeNull() // 15 days
+    expect(meetingCountdown('2026-11-28T17:00:00Z', now)).toBeNull() // past
+    expect(meetingCountdown('not a date', now)).toBeNull()
+    expect(meetingCountdown('2026-11-30T17:00:00Z', new Date(NaN))).toBeNull()
+  })
+
+  test('days are calendar days in Israel', () => {
+    // 00:30 on 30 Nov in Israel: a meeting on 30 Nov is today
+    expect(meetingCountdown('2026-11-30T17:00:00Z', new Date('2026-11-29T22:30:00Z'))).toEqual({ kind: 'today' })
+    // across the end of DST (25 Oct 2026 in Israel)
+    expect(meetingCountdown('2026-10-26T17:00:00Z', new Date('2026-10-24T10:00:00Z'))).toEqual({
+      kind: 'inDays',
+      days: 2,
+    })
+  })
+})
 
 test.describe('meeting date and time zones', () => {
   const originalTz = process.env.TZ

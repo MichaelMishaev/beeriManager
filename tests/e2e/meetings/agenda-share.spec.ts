@@ -92,7 +92,7 @@ test.describe('Meeting topics page — sharing one topic', () => {
       await open(page, { ideas: longList() }, `?topic=${TARGET}`)
 
       await expect(card(page, TARGET)).toBeInViewport()
-      await expect(card(page, TARGET)).toHaveCSS('border-top-width', '2px')
+      await expect(card(page, TARGET)).toHaveAttribute('data-fresh', 'true')
     })
   }
 
@@ -127,7 +127,8 @@ test.describe('Meeting topics page — sharing one topic', () => {
 
   test('meeting share drops the topic', async ({ page }) => {
     await open(page, undefined, '?topic=i1')
-    await page.getByRole('button', { name: 'שיתוף בוואטסאפ', exact: true }).click()
+    // Opening on a topic can scroll far enough for the compact bar to add a second share button.
+    await page.getByRole('button', { name: 'שיתוף בוואטסאפ', exact: true }).first().click()
 
     expect((await sharedText(page)).endsWith(PAGE_URL)).toBe(true)
   })

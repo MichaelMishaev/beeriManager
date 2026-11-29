@@ -1,40 +1,49 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Loader2, Lock, PencilLine, RefreshCw, Share2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, animate, motion } from 'framer-motion'
+import { PencilLine } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { JUMP_SCROLL_PX, canLike, isMeetingOpen, meetingUrl } from '@/lib/meetings/agenda'
 import { cn } from '@/lib/utils'
-import { AdminShareBar, FilterTiles, UndoBar } from './agenda/AdminControls'
-import { MeetingDate } from './agenda/MeetingDate'
-import { SortToggle } from './agenda/SortToggle'
-import { STATUS_DOT_CLASS, STATUS_ORDER, STATUS_STYLES, TopicCard } from './agenda/TopicCard'
+import type { DiscussionStatus, MeetingIdea } from '@/types'
+import { AdminShareBar, UndoBar } from './agenda/AdminControls'
+import { AgendaHeader } from './agenda/AgendaHeader'
+import { AgendaMessage, AgendaSkeleton } from './agenda/AgendaStates'
+import { AgendaToolbar } from './agenda/AgendaToolbar'
+import { DUR, EASE_OUT, SPRING } from './agenda/motion'
+import { TopicCard } from './agenda/TopicCard'
 import { TopicForm } from './agenda/TopicForm'
+import { FOCUS_RING } from './agenda/ui/styles'
 import { useAdminControls } from './agenda/useAdminControls'
 import { useAgenda } from './agenda/useAgenda'
 import { useLinkedTopic } from './agenda/useLinkedTopic'
+import { useStatusFilter } from './agenda/useStatusFilter'
 
 interface Props {
   meetingId: string
   isAdmin: boolean
 }
 
-const FOCUS_RING =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]'
+const noop = (): void => undefined
 
 // The public meeting topics page. This layout hides <header>, <nav> and
 // <footer> elements, so the top bar is a <div role="banner">.
 //
-// A signed-in admin gets the same page with different controls: status filter
-// tiles, ranked cards with status buttons instead of a like button, an undo
-// bar, and a share bar pinned to the bottom.
+// A signed-in admin gets the same page with different controls: ranked cards
+// with status buttons instead of a like button, an undo bar, and a share bar
+// pinned to the bottom.
 export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
   const t = useTranslations('meetingAgenda')
   const agenda = useAgenda(meetingId, isAdmin ? 'top' : 'new')
   const { meeting, ideas } = agenda
-  const admin = useAdminControls(ideas, agenda.changeStatus)
+  const statusFilter = useStatusFilter(ideas, agenda.sort)
+  const admin = useAdminControls(ideas, agenda.changeStatus, statusFilter.keep)
   const [showJump, setShowJump] = useState(false)
   const linkedId = useLinkedTopic(ideas)
+  // Counts the status changes, so each undo offer gets a fresh countdown.
+  const [undoRound, setUndoRound] = useState(0)
+  const stopJump = useRef(noop)
 
   useEffect(() => {
     const onScroll = () => setShowJump(window.scrollY > JUMP_SCROLL_PX)
@@ -49,100 +58,168 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
   }, [t])
 
   const jumpToForm = useCallback(() => {
+    // Focus first, inside the tap, so the phone keyboard opens.
     document.getElementById('topic-input')?.focus({ preventScroll: true })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    stopJump.current()
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      window.scrollTo({ top: 0 })
+      return
+    }
+    // Scrolled frame by frame rather than with `behavior: 'smooth'`: focusing
+    // opens the composer, and when its height animation measures itself it
+    // puts the scroll position back, which cancels a native smooth scroll.
+    const controls = animate(window.scrollY, 0, {
+      duration: DUR.list,
+      ease: EASE_OUT,
+      onUpdate: (y) => window.scrollTo(0, y),
+      onComplete: () => stopJump.current(),
+    })
+    // The reader's own scroll wins.
+    const stop = () => {
+      controls.stop()
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      stopJump.current = noop
+    }
+    window.addEventListener('wheel', stop, { passive: true })
+    window.addEventListener('touchstart', stop, { passive: true })
+    stopJump.current = stop
   }, [])
+
+  useEffect(() => () => stopJump.current(), [])
+
+  const adminChangeStatus = admin.changeStatus
+  const changeStatus = useCallback(
+    (id: string, next: DiscussionStatus) => {
+      // Pressing the status a topic already has changes nothing and offers no undo.
+      if (ideas.some((idea) => idea.id === id && idea.discussion_status !== next)) {
+        setUndoRound((round) => round + 1)
+      }
+      adminChangeStatus(id, next)
+    },
+    [ideas, adminChangeStatus]
+  )
+
+  // A new topic is "חדש": under another status filter it would be sent and
+  // never shown, so the filter goes back to "all" first.
+  const { filter: activeFilter, setFilter } = statusFilter
+  const addSubmitted = agenda.addSubmitted
+  const onSubmitted = useCallback(
+    (idea: MeetingIdea) => {
+      if (activeFilter !== 'all' && activeFilter !== 'pending') setFilter('all')
+      addSubmitted(idea)
+    },
+    [activeFilter, setFilter, addSubmitted]
+  )
 
   // Status changes belong to the admin view, likes to the parent view.
   const ignore = useCallback(() => undefined, [])
 
   if (!meeting) {
-    const loading = agenda.loadState === 'loading'
+    if (agenda.loadState === 'loading') return <AgendaSkeleton />
+    const missing = agenda.loadState === 'not_found'
+    // A missing meeting has no admin page of its own: the list is the way out.
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F8FA] px-6 text-center">
-        {loading && <Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-[#0D98BA]" />}
-        <p role={loading ? 'status' : 'alert'} className="text-base text-[#4A5B66]">
-          {loading
-            ? t('list.loading')
-            : agenda.loadState === 'not_found'
-              ? t('list.notFound')
-              : t('list.loadError')}
-        </p>
-      </div>
+      <AgendaMessage
+        kind={missing ? 'not_found' : 'error'}
+        backHref={isAdmin ? '/admin/meetings' : '/'}
+      />
     )
   }
 
   const open = isMeetingOpen(meeting)
+  const { visibleIdeas } = statusFilter
+
+  const toolbar = (
+    <AgendaToolbar
+      sort={agenda.sort}
+      onSortChange={agenda.setSort}
+      filter={statusFilter.filter}
+      onFilterChange={statusFilter.setFilter}
+      counts={statusFilter.counts}
+    />
+  )
+  const emptyList = (
+    <p className="px-4 py-10 text-center text-[15px] leading-normal text-ag-ink-2">
+      {t(ideas.length === 0 ? 'list.empty' : 'list.emptyFilter')}
+    </p>
+  )
 
   if (isAdmin) {
     const ranked = agenda.sort === 'top'
     return (
-      <div className="min-h-screen bg-[#F5F8FA] text-[#10212B]">
-        <div role="banner" className="bg-[#003153] text-white">
-          <div className="mx-auto flex min-h-[44px] max-w-xl flex-col justify-center gap-px px-4 py-2.5">
-            <span className="flex items-center gap-1.5 text-[13px] leading-[1.3] text-[#FFD27A]">
-              <Lock aria-hidden="true" className="h-[13px] w-[13px] shrink-0" />
-              {t('header.adminBadge')}
-            </span>
-            <h1 className="text-[17px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{meeting.title}</h1>
-            <MeetingDate value={meeting.meeting_date} />
+      <div className="min-h-screen bg-ag-canvas text-ag-ink">
+        <AgendaHeader
+          title={meeting.title}
+          meetingDate={meeting.meeting_date}
+          variant="admin"
+          backHref={`/admin/meetings/${meetingId}`}
+        />
+
+        <div className="mx-auto max-w-xl">
+          <div className="px-3 pt-3">
+            <TopicForm
+              meetingId={meetingId}
+              isOpen={open}
+              variant="admin"
+              onSubmitted={onSubmitted}
+              onInputChange={agenda.clearFresh}
+            />
           </div>
+
+          {toolbar}
+
+          {/* relative: a leaving card is lifted out of the flow against this box. */}
+          <section className="relative flex flex-col gap-2.5 px-3 pb-40 pt-1">
+            {visibleIdeas.length === 0 && emptyList}
+            <AnimatePresence initial={false} mode="popLayout">
+              {visibleIdeas.map((idea, index) => (
+                <TopicCard
+                  key={idea.id}
+                  idea={idea}
+                  mode="admin"
+                  isMine={agenda.myIds.has(idea.id)}
+                  isFresh={idea.id === agenda.freshId || idea.id === linkedId}
+                  rank={ranked ? index + 1 : undefined}
+                  likeEnabled={false}
+                  likeDisabledReason={null}
+                  onToggleLike={ignore}
+                  onStatusChange={changeStatus}
+                  reply={{
+                    composing: admin.replyingId === idea.id,
+                    nudge: admin.replyNudge,
+                    onOpen: () => admin.openReply(idea.id),
+                    onClose: () => admin.closeReply(idea.id),
+                    onSave: (text) => agenda.saveReply(idea.id, text),
+                  }}
+                />
+              ))}
+            </AnimatePresence>
+          </section>
         </div>
-
-        <div className="sticky top-0 z-30 border-b border-[#DDE5EA] bg-[#F5F8FA]">
-          <div className="mx-auto max-w-xl">
-            <FilterTiles ideas={ideas} value={admin.filter} onChange={admin.setFilter} />
-          </div>
-        </div>
-
-        <section className="mx-auto flex max-w-xl flex-col gap-2.5 px-3 pb-40 pt-3">
-          <SortToggle value={agenda.sort} onChange={agenda.setSort} />
-
-          <TopicForm
-            meetingId={meetingId}
-            isOpen={open}
-            collapsible
-            onSubmitted={agenda.addSubmitted}
-            onInputChange={agenda.clearFresh}
-          />
-
-          {admin.visibleIdeas.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[15px] leading-normal text-[#4A5B66]">
-              {t(ideas.length === 0 ? 'list.empty' : 'list.emptyFilter')}
-            </p>
-          ) : (
-            admin.visibleIdeas.map((idea, index) => (
-              <TopicCard
-                key={idea.id}
-                idea={idea}
-                mode="admin"
-                isMine={agenda.myIds.has(idea.id)}
-                isFresh={idea.id === agenda.freshId || idea.id === linkedId}
-                rank={ranked ? index + 1 : undefined}
-                likeEnabled={false}
-                likeDisabledReason={null}
-                onToggleLike={ignore}
-                onStatusChange={admin.changeStatus}
-                reply={{
-                  composing: admin.replyingId === idea.id,
-                  nudge: admin.replyNudge,
-                  onOpen: () => admin.openReply(idea.id),
-                  onClose: () => admin.closeReply(idea.id),
-                  onSave: (text) => agenda.saveReply(idea.id, text),
-                }}
-              />
-            ))
-          )}
-        </section>
 
         <div className="fixed inset-x-0 bottom-0 z-40">
           <div className="mx-auto max-w-xl">
-            {admin.undoStatus && (
-              <div className="px-3 pb-3">
-                <UndoBar statusLabel={t(`status.${admin.undoStatus}`)} onUndo={admin.undo} />
-              </div>
-            )}
-            <div className="border-t border-[#DDE5EA] bg-white px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2">
+            <AnimatePresence>
+              {admin.undoStatus && (
+                <motion.div
+                  key="undo"
+                  initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  // Springs in; leaves on a short tween, so a dismissed toast is gone quickly.
+                  exit={{ opacity: 0, y: 12, transition: { duration: DUR.base, ease: EASE_OUT } }}
+                  transition={SPRING}
+                  className="px-3 pb-3"
+                >
+                  <UndoBar
+                    statusLabel={t(`status.${admin.undoStatus}`)}
+                    onUndo={admin.undo}
+                    offerKey={undoRound}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <div className="border-t border-ag-line bg-ag-surface/85 px-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-lg">
               <AdminShareBar url={meetingUrl(window.location.href)} shareText={t('share.text')} />
             </div>
           </div>
@@ -152,64 +229,32 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F8FA] text-[#10212B]">
-      <div role="banner" className="bg-[#003153] text-white">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 flex-col gap-px">
-            <span className="text-[13px] leading-[1.3] text-[#B9D9E6]">{t('header.committee')}</span>
-            <h1 className="text-[17px] font-semibold leading-[1.3] [overflow-wrap:anywhere]">{meeting.title}</h1>
-            <MeetingDate value={meeting.meeting_date} />
-          </div>
-          <button
-            type="button"
-            aria-label={t('header.share')}
-            onClick={share}
-            className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-full', FOCUS_RING)}
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-white/35">
-              <Share2 aria-hidden="true" className="h-4 w-4" />
-            </span>
-          </button>
-        </div>
-      </div>
+    <div className="min-h-screen bg-ag-canvas text-ag-ink">
+      <AgendaHeader
+        title={meeting.title}
+        meetingDate={meeting.meeting_date}
+        variant="parent"
+        backHref="/"
+        onShare={share}
+      />
 
       <div className="mx-auto max-w-xl">
         <div className="m-2.5">
           <TopicForm
             meetingId={meetingId}
             isOpen={open}
-            onSubmitted={agenda.addSubmitted}
+            variant="parent"
+            onSubmitted={onSubmitted}
             onInputChange={agenda.clearFresh}
           />
         </div>
 
-        <section className="flex flex-col gap-2.5 px-3 pb-24 pt-1">
-          <div className="flex items-center justify-between gap-2.5 px-1">
-            <h2 className="text-[15px] font-semibold text-[#10212B]">{t('list.title', { count: ideas.length })}</h2>
-            <span className="flex items-center gap-[5px] text-[13px] text-[#4A5B66]">
-              <RefreshCw aria-hidden="true" className="h-[13px] w-[13px]" strokeWidth={2.2} />
-              {t('list.autoRefresh')}
-            </span>
-          </div>
+        {toolbar}
 
-          <SortToggle value={agenda.sort} onChange={agenda.setSort} />
-
-          {open && <p className="px-1 text-[13px] leading-normal text-[#33444F]">{t('list.likeHint')}</p>}
-          <p className="flex flex-wrap gap-x-3 gap-y-0.5 px-1 text-xs leading-normal text-[#4A5B66]">
-            {STATUS_ORDER.map((status) => (
-              <span key={status} className="inline-flex items-center gap-[5px] whitespace-nowrap">
-                <span aria-hidden="true" className={cn(STATUS_DOT_CLASS, STATUS_STYLES[status].dot)} />
-                <strong className="font-bold text-[#33444F]">{t(`status.${status}`)}</strong>
-                {' · '}
-                {t(`statusMeaning.${status}`)}
-              </span>
-            ))}
-          </p>
-
-          {ideas.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[15px] leading-normal text-[#4A5B66]">{t('list.empty')}</p>
-          ) : (
-            ideas.map((idea) => (
+        <section className="relative flex flex-col gap-2.5 px-3 pb-24 pt-1">
+          {visibleIdeas.length === 0 && emptyList}
+          <AnimatePresence initial={false} mode="popLayout">
+            {visibleIdeas.map((idea) => (
               <TopicCard
                 key={idea.id}
                 idea={idea}
@@ -223,26 +268,32 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
                 onToggleLike={agenda.toggleLike}
                 onStatusChange={ignore}
               />
-            ))
-          )}
+            ))}
+          </AnimatePresence>
         </section>
       </div>
 
-      {open && showJump && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center">
-          <button
-            type="button"
-            onClick={jumpToForm}
-            className={cn(
-              'pointer-events-auto flex h-11 items-center gap-2 rounded-full bg-[#003153] px-4 text-sm font-bold text-white shadow-[0_6px_18px_rgba(0,49,83,0.32)]',
-              FOCUS_RING
-            )}
-          >
-            <PencilLine aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.2} />
-            {t('list.writeTopic')}
-          </button>
-        </div>
-      )}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center">
+        <AnimatePresence>
+          {open && showJump && (
+            <motion.button
+              type="button"
+              onClick={jumpToForm}
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 28 }}
+              transition={SPRING}
+              className={cn(
+                'pointer-events-auto flex h-[52px] items-center gap-2 rounded-full bg-ag-navy px-[22px] text-[15px] font-semibold text-white shadow-ag-3',
+                FOCUS_RING
+              )}
+            >
+              <PencilLine aria-hidden="true" className="size-[18px]" strokeWidth={2.2} />
+              {t('list.writeTopic')}
+            </motion.button>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   )
 }

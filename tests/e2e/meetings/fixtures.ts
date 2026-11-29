@@ -52,6 +52,8 @@ export function buildIdeas(): MeetingIdea[] {
 export interface StubOptions {
   meeting?: Partial<Meeting>
   ideas?: MeetingIdea[]
+  /** Holds every GET answer back this long (real time). */
+  getDelayMs?: number
   postStatus?: number
   putStatus?: number
   putDelayMs?: number
@@ -118,6 +120,7 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
     const ideaId = pathname.match(/\/ideas\/([^/]+)/)?.[1]
 
     if (method === 'GET') {
+      if (opts.getDelayMs) await new Promise((resolve) => setTimeout(resolve, opts.getDelayMs))
       return json(route, 200, { success: true, data: { meeting, ideas } })
     }
 

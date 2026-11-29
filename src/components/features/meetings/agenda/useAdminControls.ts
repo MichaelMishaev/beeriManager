@@ -1,13 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { UNDO_MS } from '@/lib/meetings/agenda'
 import type { DiscussionStatus, MeetingIdea } from '@/types'
 
-// Admin-only state for the meeting topics page: the status filter, and the
-// undo offer that follows a status change.
-
-export type StatusFilter = DiscussionStatus | 'all'
+// Admin-only state for the meeting topics page: the undo offer that follows a
+// status change, and which reply composer is open.
 
 interface UndoOffer {
   id: string
@@ -17,9 +15,10 @@ interface UndoOffer {
 
 export function useAdminControls(
   ideas: readonly MeetingIdea[],
-  saveStatus: (id: string, status: DiscussionStatus) => Promise<boolean>
+  saveStatus: (id: string, status: DiscussionStatus) => Promise<boolean>,
+  /** Called with the topic's id just before its new status is saved. */
+  onStatusChanged: (id: string) => void
 ) {
-  const [filter, setFilter] = useState<StatusFilter>('all')
   const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null)
   const [replying, setReplying] = useState<{ id: string; nudge: boolean } | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -30,11 +29,6 @@ export function useAdminControls(
   }, [])
 
   useEffect(() => clearUndoTimer, [clearUndoTimer])
-
-  const visibleIdeas = useMemo(
-    () => (filter === 'all' ? [...ideas] : ideas.filter((idea) => idea.discussion_status === filter)),
-    [ideas, filter]
-  )
 
   // Only one composer is open at a time: opening another replaces it, except
   // the nudge, which never takes over a composer that is already open.
@@ -60,12 +54,13 @@ export function useAdminControls(
       // Marking a topic handled invites a reply, but never requires one.
       if (next === 'decided' && !idea.response_text) openReply(id, true)
 
+      onStatusChanged(id)
       void saveStatus(id, next).then((saved) => {
         // Nothing to undo when the change was not saved.
         if (!saved) setUndoOffer((current) => (current === offer ? null : current))
       })
     },
-    [ideas, saveStatus, clearUndoTimer, openReply]
+    [ideas, saveStatus, onStatusChanged, clearUndoTimer, openReply]
   )
 
   const undo = useCallback(() => {
@@ -81,9 +76,6 @@ export function useAdminControls(
   }, [undoOffer, replying, saveStatus, clearUndoTimer, closeReply])
 
   return {
-    filter,
-    setFilter,
-    visibleIdeas,
     undoStatus: undoOffer?.next ?? null,
     changeStatus,
     undo,

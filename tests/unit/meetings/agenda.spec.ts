@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test'
 import {
   applyOrder,
   canLike,
+  countByStatus,
+  filterIdeas,
   isMeetingOpen,
   mergePolledIdeas,
   sortIdeas,
@@ -131,4 +133,29 @@ test('mergePolledIdeas keeps local like state for pending ids only', () => {
   // A pending id with no local copy falls back to the polled idea.
   expect(mergePolledIdeas(polled, [], new Set(['i1']))[0]).toMatchObject({ likes_count: 9, liked_by_me: false })
   expect(polled[0]).toMatchObject({ likes_count: 9, liked_by_me: false })
+})
+
+test.describe('status filter', () => {
+  const a = makeIdea({ id: 'a', discussion_status: 'pending' })
+  const b = makeIdea({ id: 'b', discussion_status: 'discussed' })
+  const c = makeIdea({ id: 'c', discussion_status: 'decided' })
+  const d = makeIdea({ id: 'd', discussion_status: 'pending' })
+  const ideas = [a, b, c, d]
+
+  test('filterIdeas keeps the input order', () => {
+    const all = filterIdeas(ideas, 'all', new Set())
+    expect(all).toEqual([a, b, c, d])
+    expect(all).not.toBe(ideas) // a new array
+    expect(filterIdeas(ideas, 'pending', new Set())).toEqual([a, d])
+    expect(filterIdeas(ideas, 'decided', new Set())).toEqual([c])
+  })
+
+  test('filterIdeas leaves a kept id in its place', () => {
+    expect(filterIdeas(ideas, 'pending', new Set(['c']))).toEqual([a, c, d])
+  })
+
+  test('countByStatus counts every status and the total', () => {
+    expect(countByStatus(ideas)).toEqual({ all: 4, pending: 2, discussed: 1, decided: 1 })
+    expect(countByStatus([])).toEqual({ all: 0, pending: 0, discussed: 0, decided: 0 })
+  })
 })
