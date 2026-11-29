@@ -85,4 +85,6 @@ export const likeRateLimiter = createRateLimiter({ limit: 30, windowMs: 60_000 }
 // Like requests per address, whatever cookie they carry
 export const likeIpRateLimiter = createRateLimiter({ limit: 120, windowMs: 60_000 })
 // New voter keys issued per address
-export const newVoterIpLimiter = createRateLimiter({ limit: 50, windowMs: 600_000 })
+export const newVoterIpLimiter = createRateLimiter({ limit: 200, windowMs: 600_000 })
+// New topics per address
+export const topicIpRateLimiter = createRateLimiter({ limit: 10, windowMs: 600_000 })

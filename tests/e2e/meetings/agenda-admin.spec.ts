@@ -89,6 +89,20 @@ test.describe('Meeting topics page — admin view', () => {
     expect(sent(stub, 'PATCH')).toHaveLength(3)
   })
 
+  test('copy link failure shows a message and keeps the label', async ({ page }) => {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: () => Promise.reject(new Error('denied')) },
+      })
+    })
+    await page.getByRole('button', { name: 'העתקה' }).click()
+
+    await expect(page.getByText('לא הצלחנו להעתיק, העתיקו ידנית').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'העתקה' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'הועתק' })).toHaveCount(0)
+  })
+
   test('copy link flips the label', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.getByRole('button', { name: 'העתקה' }).click()

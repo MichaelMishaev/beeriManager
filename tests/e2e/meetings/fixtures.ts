@@ -57,6 +57,9 @@ export interface StubRequest {
   method: string
   url: string
   body: unknown
+  /** Wall-clock times (ms) at which the stub received and answered the request. */
+  startedAt: number
+  finishedAt?: number
 }
 
 export interface AgendaStub {
@@ -102,7 +105,8 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
     const method = request.method()
     const { pathname } = new URL(request.url())
     const body: unknown = request.postDataJSON()
-    requests.push({ method, url: request.url(), body })
+    const entry: StubRequest = { method, url: request.url(), body, startedAt: Date.now() }
+    requests.push(entry)
 
     const ideaId = pathname.match(/\/ideas\/([^/]+)/)?.[1]
 
@@ -122,6 +126,7 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
 
     if (method === 'PUT' && pathname.endsWith('/like')) {
       const respond = () => {
+        entry.finishedAt = Date.now()
         if (opts.putStatus && opts.putStatus >= 400) return failure(route, opts.putStatus)
         const { liked } = body as { liked: boolean }
         let likesCount = 0

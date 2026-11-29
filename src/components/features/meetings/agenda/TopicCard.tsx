@@ -39,6 +39,8 @@ interface TopicCardProps {
   /** Admin only: the place in the list, shown as a badge. */
   rank?: number
   likeEnabled: boolean
+  /** Why the like button is off; null when it is on, and in the admin view. */
+  likeDisabledReason: 'decided' | 'meeting_closed' | null
   onToggleLike: (id: string) => void
   onStatusChange: (id: string, status: DiscussionStatus) => void
 }
@@ -62,6 +64,7 @@ export function TopicCard({
   isFresh,
   rank,
   likeEnabled,
+  likeDisabledReason,
   onToggleLike,
   onStatusChange,
 }: TopicCardProps) {
@@ -72,7 +75,7 @@ export function TopicCard({
   const pressed = likeEnabled && !!idea.liked_by_me
   const countText = t('like.count', { count: idea.likes_count })
   const likeLabel = !likeEnabled
-    ? t('like.ariaClosed', { countText })
+    ? t(likeDisabledReason === 'meeting_closed' ? 'like.ariaListClosed' : 'like.ariaClosed', { countText })
     : pressed
       ? t('like.ariaUnlike', { countText })
       : t('like.ariaLike', { countText })

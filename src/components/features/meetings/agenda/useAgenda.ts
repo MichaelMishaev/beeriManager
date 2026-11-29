@@ -64,6 +64,10 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
   const likeBase = useRef(new Map<string, LikeState>())
   const likeTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const likeInFlight = useRef(new Set<string>())
+  // Every like request of this device waits its turn here, so at most one is in
+  // flight. A first-time device has no voter cookie yet: two requests at once
+  // would each be issued a different voter key, and one like would be orphaned.
+  const likeQueue = useRef<Promise<void>>(Promise.resolve())
   const statusEdits = useRef(new Map<string, StatusEdit>())
 
   // The list order only changes when `resort` is given: an own like never moves a card.
@@ -138,6 +142,7 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
 
   // Sends the like state the parent ended on, if it differs from what the
   // server has. Taps made while a request is in flight are sent right after it.
+  // Requests for different topics go out one after another (see likeQueue).
   const flushLike = useCallback(
     async (id: string) => {
       likeTimers.current.delete(id)
@@ -147,9 +152,19 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
       likeInFlight.current.add(id)
       try {
         for (;;) {
-          const idea = ideasRef.current.find((item) => item.id === id)
-          if (!idea || !!idea.liked_by_me === base.liked_by_me) break
-          const saved = await putLike(meetingId, id, !!idea.liked_by_me)
+          const known = base
+          // The state to send is read when the turn comes, not when it was queued.
+          const turn = likeQueue.current.then(() => {
+            const idea = ideasRef.current.find((item) => item.id === id)
+            if (!idea || !!idea.liked_by_me === known.liked_by_me) return null
+            return putLike(meetingId, id, !!idea.liked_by_me)
+          })
+          likeQueue.current = turn.then(
+            () => undefined,
+            () => undefined
+          )
+          const saved = await turn
+          if (!saved) break
           base = { likes_count: saved.likes_count, liked_by_me: saved.liked }
           likeBase.current.set(id, base)
         }

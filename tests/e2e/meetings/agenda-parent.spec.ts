@@ -229,11 +229,43 @@ test.describe('Meeting topics page — parent view', () => {
     await expect(like(page, 'i1')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('likes on two topics are sent one at a time', async ({ page }) => {
+    // A first-time device has no voter cookie: two like requests in flight at
+    // once would each be issued a different voter key.
+    const stub = await open(page, { putDelayMs: 1200 })
+    await like(page, 'i1').click()
+    await like(page, 'i3').click()
+    await page.clock.runFor(400)
+
+    await expect.poll(() => sent(stub, 'PUT').length).toBe(1)
+    // The first answer is still pending: the second request must not start yet.
+    await page.waitForTimeout(600)
+    expect(sent(stub, 'PUT')).toHaveLength(1)
+
+    await expect.poll(() => sent(stub, 'PUT').length, { timeout: 10000 }).toBe(2)
+    const [first, second] = sent(stub, 'PUT')
+    expect(first.url).toContain('/ideas/i1/like')
+    expect(second.url).toContain('/ideas/i3/like')
+    expect(first.finishedAt).toBeDefined()
+    expect(second.startedAt).toBeGreaterThanOrEqual(first.finishedAt ?? Infinity)
+
+    await expect.poll(() => second.finishedAt, { timeout: 10000 }).toBeDefined()
+    await page.waitForTimeout(300)
+    await expect(like(page, 'i1')).toHaveAttribute('aria-pressed', 'true')
+    await expect(like(page, 'i3')).toHaveAttribute('aria-pressed', 'true')
+    await expect(likeCount(page, 'i1')).toHaveText('10')
+    await expect(likeCount(page, 'i3')).toHaveText('5')
+    expect(sent(stub, 'PUT')).toHaveLength(2)
+  })
+
   test('closed meeting hides the form and disables likes', async ({ page }) => {
     await open(page, { meeting: { is_open: false } })
 
     await expect(page.getByText('הרשימה סגורה לנושאים חדשים')).toBeVisible()
     await expect(page.locator('#topic-input')).toHaveCount(0)
+    await expect(page.getByText('לחצו ״גם לי חשוב״ על נושאים שחשובים גם לכם')).toHaveCount(0)
+    await expect(like(page, 'i1')).toHaveAttribute('aria-label', 'הרשימה סגורה (9 הורים)')
+    await expect(like(page, 'i4')).toHaveAttribute('aria-label', 'הנושא נסגר (11 הורים)')
     const likes = page.getByTestId('like-button')
     await expect(likes).toHaveCount(4)
     for (const button of await likes.all()) {
@@ -246,6 +278,17 @@ test.describe('Meeting topics page — parent view', () => {
     await send(page, NAME, TOPIC)
 
     await expect(page.getByText('שגיאה בשליחה, נסו שוב')).toBeVisible()
+    await expect(page.locator('#topic-input')).toHaveValue(TOPIC)
+    await expect(cards(page)).toHaveCount(4)
+    expect(sent(stub, 'POST')).toHaveLength(1)
+  })
+
+  test('rate-limited send shows the too-fast message', async ({ page }) => {
+    const stub = await open(page, { postStatus: 429 })
+    await send(page, NAME, TOPIC)
+
+    await expect(page.getByText('שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות')).toBeVisible()
+    await expect(page.getByText('שגיאה בשליחה, נסו שוב')).toHaveCount(0)
     await expect(page.locator('#topic-input')).toHaveValue(TOPIC)
     await expect(cards(page)).toHaveCount(4)
     expect(sent(stub, 'POST')).toHaveLength(1)

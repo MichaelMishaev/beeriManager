@@ -1,5 +1,13 @@
 # Bugs found + fixed
 
+## 2026-11-29 — Likes on two topics in a row could mint two voter keys
+- **How found:** final whole-branch review on 2026-11-29, before release.
+- **Root cause:** per-idea serialisation let two cookie-less like requests run at once. Like `PUT`s were queued per topic, not per device. A new parent (no `beeri_voter` cookie yet) who liked topic A and then topic B before A answered sent two requests without a cookie; the server issued a different voter key to each and the browser kept only the last cookie. The other like stayed counted but showed as not liked after the next poll, could be given a second time, and the per-IP new-voter budget was charged twice.
+- **Fix:** a device-wide like chain. Every like request of the page goes through one promise queue (`likeQueue` in `src/components/features/meetings/agenda/useAgenda.ts`), so at most one is in flight; the state to send is read when the request's turn comes. The per-topic debounce, optimistic UI and rollback are unchanged.
+- **Verified:** stubbed e2e `likes on two topics are sent one at a time` in `tests/e2e/meetings/agenda-parent.spec.ts` (failed before the fix, passes after). **Not verified:** against the real API (local env uses the production database).
+- **Still open:** the queue is per open page, so two tabs opened at once on a brand-new device can still race.
+- **Files:** `src/components/features/meetings/agenda/useAgenda.ts`.
+
 ## 2026-11-29 — Like limits for meeting topics could be bypassed
 - **How found:** automated security review of commits `620955a` and `5edb9c6`, during development, before release. The like endpoint was never deployed and the `meeting_idea_likes` migration is not applied.
 - **Root cause:** voter keys were client-rotatable or forgeable, so they bypassed the like limits. `PUT /api/meetings/[id]/ideas/[ideaId]/like` limited by the `beeri_voter` cookie only: a request without the cookie got a fresh key every time, and any random UUID v4 sent as the cookie was accepted as a known device. Either way a script was never rate limited and could add one like per request. The limiter's cleanup also ran a full scan on every hit once it held more than 5000 keys.

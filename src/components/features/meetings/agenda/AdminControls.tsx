@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Share2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import type { DiscussionStatus, MeetingIdea } from '@/types'
 import { STATUS_DOT_CLASS, STATUS_ORDER, STATUS_STYLES } from './TopicCard'
@@ -14,6 +15,7 @@ const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]'
 
 const COPIED_MS = 2500
+const ERROR_TOAST_MS = 4000
 
 // The status dot on a selected (dark) tile.
 const TILE_DOT_ON: Record<DiscussionStatus, string> = {
@@ -126,7 +128,8 @@ export function AdminShareBar({ url, shareText }: AdminShareBarProps) {
     try {
       await navigator.clipboard.writeText(url)
     } catch {
-      // No clipboard access (old browser or permission denied): the label stays as it is.
+      // No clipboard access (old browser, insecure page or permission denied).
+      toast({ description: t('admin.copyFailed'), variant: 'destructive', duration: ERROR_TOAST_MS })
       return
     }
     if (copiedTimer.current) clearTimeout(copiedTimer.current)

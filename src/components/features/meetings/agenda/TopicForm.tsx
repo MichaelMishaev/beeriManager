@@ -12,7 +12,7 @@ import {
 } from '@/lib/meetings/agenda'
 import { cn } from '@/lib/utils'
 import type { MeetingIdea } from '@/types'
-import { submitTopic } from './api'
+import { AgendaApiError, submitTopic } from './api'
 import { loadSavedName, saveName } from './deviceMemory'
 
 interface TopicFormProps {
@@ -43,7 +43,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
   const [text, setText] = useState('')
   const [tried, setTried] = useState(false)
   const [sent, setSent] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<'error' | 'too_fast' | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [expanded, setExpanded] = useState(!collapsible)
 
@@ -86,7 +86,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
 
   function edited() {
     setSent(false)
-    setFailed(false)
+    setFailed(null)
     onInputChange?.()
   }
 
@@ -108,7 +108,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
 
     const input = parsed.data
     setSubmitting(true)
-    setFailed(false)
+    setFailed(null)
     try {
       const created = await submitTopic(meetingId, input)
       saveName(input.submitter_name)
@@ -131,8 +131,8 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
         created_at: created.created_at,
         updated_at: created.created_at,
       })
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailed(error instanceof AgendaApiError && error.status === 429 ? 'too_fast' : 'error')
     } finally {
       setSubmitting(false)
     }
@@ -264,7 +264,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
 
       {failed && (
         <p role="alert" className={cn(ERROR_CLASS, 'text-center font-medium')}>
-          {t('form.errorSubmit')}
+          {t(failed === 'too_fast' ? 'form.errorTooFast' : 'form.errorSubmit')}
         </p>
       )}
 

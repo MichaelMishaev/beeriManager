@@ -116,6 +116,7 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
                 isFresh={idea.id === agenda.freshId}
                 rank={ranked ? index + 1 : undefined}
                 likeEnabled={false}
+                likeDisabledReason={null}
                 onToggleLike={ignore}
                 onStatusChange={admin.changeStatus}
               />
@@ -182,7 +183,7 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
 
           <SortToggle value={agenda.sort} onChange={agenda.setSort} />
 
-          <p className="px-1 text-sm leading-normal text-[#33444F]">{t('list.likeHint')}</p>
+          {open && <p className="px-1 text-sm leading-normal text-[#33444F]">{t('list.likeHint')}</p>}
           <p className="flex flex-wrap gap-x-3 gap-y-0.5 px-1 text-[13px] leading-normal text-[#4A5B66]">
             {STATUS_ORDER.map((status) => (
               <span key={status} className="inline-flex items-center gap-[5px] whitespace-nowrap">
@@ -205,6 +206,9 @@ export function MeetingAgendaPage({ meetingId, isAdmin }: Props) {
                 isMine={agenda.myIds.has(idea.id)}
                 isFresh={idea.id === agenda.freshId}
                 likeEnabled={canLike(idea, meeting)}
+                likeDisabledReason={
+                  idea.discussion_status === 'decided' ? 'decided' : open ? null : 'meeting_closed'
+                }
                 onToggleLike={agenda.toggleLike}
                 onStatusChange={ignore}
               />

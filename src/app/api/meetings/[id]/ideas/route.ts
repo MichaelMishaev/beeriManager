@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { isMeetingOpen, topicSubmissionSchema, type AgendaErrorCode } from '@/lib/meetings/agenda'
+import { clientIp, topicIpRateLimiter } from '@/lib/meetings/rate-limit'
 import { VOTER_COOKIE, readVoterKey, voterSecret } from '@/lib/meetings/voter'
 import type { MeetingIdea } from '@/types'
 
@@ -60,22 +61,23 @@ export async function GET(
     const ids = ideaRows.map((idea) => idea.id)
     const voterKey = currentVoterKey(req)
 
-    // One query for everything this device liked in this meeting
+    // One query for everything this device ever liked (voter_key is indexed),
+    // narrowed to this meeting here: the request does not grow with the list.
+    // A failed lookup must not break the list: nothing shows as liked instead.
     const likedIds = new Set<string>()
     if (voterKey && ids.length > 0) {
       const { data: likes, error: likesError } = await supabase
         .from('meeting_idea_likes')
         .select('idea_id')
         .eq('voter_key', voterKey)
-        .in('idea_id', ids)
 
       if (likesError) {
         console.error('Idea likes fetch error:', likesError)
-        return fail('שגיאה בטעינת הרעיונות', 'server', 500)
-      }
-
-      for (const like of likes || []) {
-        likedIds.add(like.idea_id)
+      } else {
+        const inMeeting = new Set(ids)
+        for (const like of likes || []) {
+          if (inMeeting.has(like.idea_id)) likedIds.add(like.idea_id)
+        }
       }
     }
 
@@ -104,6 +106,11 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
+    // Checked before anything else, so every request from the address counts
+    if (!topicIpRateLimiter.hit(clientIp(req.headers, req.ip))) {
+      return fail('שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות', 'rate_limited', 429)
+    }
+
     const body: unknown = await req.json().catch(() => null)
     const validation = topicSubmissionSchema.safeParse(body)
 

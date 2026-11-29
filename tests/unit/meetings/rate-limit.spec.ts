@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { clientIp, createRateLimiter } from '@/lib/meetings/rate-limit'
+import { clientIp, createRateLimiter, newVoterIpLimiter, topicIpRateLimiter } from '@/lib/meetings/rate-limit'
 
 test.describe('meeting like rate limiter', () => {
   test('rate limiter allows 30 per window then blocks, per key', () => {
@@ -72,6 +72,24 @@ test.describe('meeting like rate limiter', () => {
     // c and d were not evicted and are still at their limit
     expect(limiter.hit('c', 6)).toBe(false)
     expect(limiter.hit('d', 7)).toBe(false)
+  })
+})
+
+test.describe('configured limits', () => {
+  test('one address gets 10 topics and 200 new voter keys per 10 minutes', () => {
+    const ip = 'test-limits-203.0.113.9'
+
+    for (let call = 1; call <= 10; call++) {
+      expect(topicIpRateLimiter.hit(ip, 0), `topic ${call}`).toBe(true)
+    }
+    expect(topicIpRateLimiter.hit(ip, 599_999)).toBe(false)
+    expect(topicIpRateLimiter.hit(ip, 600_001)).toBe(true)
+
+    for (let call = 1; call <= 200; call++) {
+      expect(newVoterIpLimiter.hit(ip, 0), `voter ${call}`).toBe(true)
+    }
+    expect(newVoterIpLimiter.hit(ip, 599_999)).toBe(false)
+    expect(newVoterIpLimiter.hit(ip, 600_001)).toBe(true)
   })
 })
 

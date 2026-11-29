@@ -13,7 +13,7 @@ The same URL serves two views. The server component (`src/app/[locale]/meetings/
 - Form: name + topic ("מה תרצו להעלות?"). A name is required; submissions are never anonymous, and the form says so ("השם והנושא גלויים לכל מי שקיבל את הקישור").
 - List of all topics with a count, a sort toggle (חדשים / הכי חשובים, default **חדשים**), a status legend, and a "גם לי חשוב" button with a count on every card. A parent may like their own topic. Likes can be taken back.
 - The list refreshes itself every 15 seconds.
-- On a closed meeting the form is replaced by "הרשימה סגורה לנושאים חדשים" and all like buttons are disabled.
+- On a closed meeting the form is replaced by "הרשימה סגורה לנושאים חדשים", the like hint is hidden and all like buttons are disabled. A screen reader hears "הרשימה סגורה (N הורים)" on an open topic and "הנושא נסגר (N הורים)" on a טופל topic.
 
 **Admin (logged in, same page)**
 - Top bar shows "מחובר כמנהל".
@@ -21,7 +21,7 @@ The same URL serves two views. The server component (`src/app/[locale]/meetings/
 - Sort defaults to **הכי חשובים**; in that sort each card has a rank badge (position inside the current filter).
 - Cards show the like count and three status buttons instead of a like button. **The admin cannot like.**
 - The form is collapsed behind one row ("הוספת נושא").
-- Bottom bar: send the link on WhatsApp, copy the link. An undo bar appears above it after a status change.
+- Bottom bar: send the link on WhatsApp, copy the link (if the browser refuses clipboard access a toast says "לא הצלחנו להעתיק, העתיקו ידנית"). An undo bar appears above it after a status change.
 
 **Admin meeting page (`/admin/meetings/[id]`)** — the existing page, extended:
 - Each idea shows its like count; a sort toggle (default: most liked) orders the list.
@@ -35,16 +35,21 @@ All responses are JSON: `{ success: true, data }` or `{ success: false, error, c
 ### `GET /api/meetings/[id]/ideas`
 Public. Returns `data: { meeting, ideas }` and `count`. `meeting` has `id, title, meeting_date, description, is_open, status, ideas_count`. Each idea has all `meeting_ideas` columns plus `likes_count` and `liked_by_me` (true when this device's voter cookie liked it).
 
+The likes lookup is one query by `voter_key` (indexed), narrowed to this meeting's ideas in code, so it does not grow with the number of topics. **If that lookup fails the list still loads**: the error is logged and every idea comes back with `liked_by_me: false`.
+
 | Status | `code` | When |
 |---|---|---|
 | 404 | `not_found` | no such meeting |
-| 500 | `server` | ideas or likes query failed |
+| 500 | `server` | meeting or ideas query failed (a failed likes lookup is not an error, see above) |
 
 ### `POST /api/meetings/[id]/ideas`
 Public. Body: `{ submitter_name, title, submission_locale? }`. Name 1–100 characters, title 2–200, both trimmed; `submission_locale` is `he` or `ru` (default `he`). Returns `data: { id, created_at }`.
 
+Checks run in this order:
+
 | Status | `code` | When |
 |---|---|---|
+| 429 | `rate_limited` | over 10 topic requests in 10 minutes from this IP (every POST counts, valid or not). The form shows `meetingAgenda.form.errorTooFast` |
 | 400 | `validation` | bad body; `details` lists `name_required`, `name_too_long`, `topic_too_short`, `topic_too_long` |
 | 404 | `not_found` | no such meeting |
 | 403 | `meeting_closed` | meeting is not open (`is_open` and `status = 'open'` are both required) |
@@ -59,7 +64,7 @@ Checks run in this order:
 |---|---|---|
 | 403 | `admin_cannot_like` | request carries a valid admin `auth-token` |
 | 429 | `rate_limited` | over 120 like requests/minute from this IP |
-| 429 | `rate_limited` | no valid voter cookie and this IP already got 50 new voter keys in 10 minutes |
+| 429 | `rate_limited` | no valid voter cookie and this IP already got 200 new voter keys in 10 minutes |
 | 429 | `rate_limited` | over 30 like changes/minute for this voter |
 | 404 | `not_found` | ids are not UUIDs, or the idea is not in this meeting |
 | 403 | `idea_closed` | the idea is טופל (`decided`) |
@@ -75,11 +80,13 @@ Admin only (existing route, not changed by this work). `PATCH` body: `{ discussi
 - **One like per device.** The first like request from a device creates a random UUID (the voter key) and stores it in the `beeri_voter` cookie: `httpOnly`, `sameSite=lax`, one year, `secure` in production. The database has a unique key on `(idea_id, voter_key)`, so a second like from the same device is a no-op.
 - **Signed cookie.** The cookie value is `<uuid>.<HMAC-SHA256 signature>`, signed with `JWT_SECRET` (`src/lib/meetings/voter.ts`). Only keys this server issued are accepted. An unsigned, forged or tampered cookie is treated as no cookie: the request is charged to the new-voter limit and gets a fresh key. The database stores the plain UUID.
 - **The admin can't like.** The like route refuses any request with a valid admin session, and the admin view has no like button.
+- **One like request in flight per device.** The page sends every like `PUT` through one queue (`likeQueue` in `useAgenda.ts`), whatever the topic. A first-time device has no cookie yet; two requests at once would each be issued a different voter key and the browser would keep only one, leaving the other like counted but orphaned. The queue is per open page: two tabs opened at the same moment on a brand-new device can still race.
 - **Frozen likes.** Likes can't be added or removed on a topic marked טופל or on a closed meeting. The counts stay visible.
 - **Rate limits** (`src/lib/meetings/rate-limit.ts`), sliding window, over the limit → 429:
   - 30 like changes per minute per voter key;
   - 120 like requests per minute per IP, whatever cookie they carry;
-  - 50 new voter keys per 10 minutes per IP.
+  - 200 new voter keys per 10 minutes per IP;
+  - 10 topic submissions (`POST`) per 10 minutes per IP (`topicIpRateLimiter`).
   
   The IP is `req.ip`, else the first `x-forwarded-for` entry, else one shared `unknown` bucket. State is an in-memory `Map` per server instance, capped at 10,000 keys (oldest evicted).
 
@@ -87,10 +94,10 @@ Admin only (existing route, not changed by this work). `PATCH` body: `{ discussi
 
 This stops casual repeat-clicking. It is not a secure vote.
 
-- **A determined person can still add likes.** Clearing cookies, private windows, other devices or other networks each give a new voter key. The caps bound how fast (50 new keys per 10 minutes per IP), not whether.
+- **A determined person can still add likes.** Clearing cookies, private windows, other devices or other networks each give a new voter key. The caps bound how fast (200 new keys per 10 minutes per IP), not whether.
 - **Limits are per instance.** Vercel runs several serverless instances and recycles them; each has its own counters, so the real ceiling is higher than the numbers above, and counters reset on a cold start.
 - **Rotating `JWT_SECRET` re-enables likes.** All voter cookies become invalid, every device gets a new key, and each can like the same topics once more. Old likes stay counted.
-- **Shared school Wi-Fi can hit the new-voter cap.** More than 50 parents liking for the first time from one IP within 10 minutes will see "יותר מדי לחיצות, נסו שוב בעוד רגע" until the window moves on.
+- **Shared school Wi-Fi or carrier NAT can hit the per-IP caps.** More than 200 parents liking for the first time from one IP within 10 minutes will see "יותר מדי לחיצות, נסו שוב בעוד רגע" until the window moves on. The topic cap is much lower: after 10 topic submissions from one IP in 10 minutes, everyone behind that IP sees "שלחתם הרבה נושאים, נסו שוב בעוד כמה דקות".
 - `x-forwarded-for` is trusted as sent. That is fine on Vercel, which sets it; behind another proxy it could be spoofed.
 
 ## Data
@@ -133,7 +140,7 @@ Built for a 390px phone; inputs are at least 16px (no iOS zoom) and controls at 
 - **After sending.** The new topic appears first at once, the sort switches to חדשים, and a "נשלח, תודה!" note shows. A failed send keeps the text.
 - **Floating "כתיבת נושא" pill.** Appears after scrolling 260px on an open meeting; tapping it scrolls up and focuses the topic field. Parent view only.
 - **Stable order on your own like.** A like updates the count at once but never moves the card. The order is recomputed on the next 15-second poll or when the sort is changed.
-- **Optimistic likes.** Taps are debounced 400ms and only the final state is sent, so a double tap sends nothing. On failure the card returns to the last server state and a toast shows.
+- **Optimistic likes.** Taps are debounced 400ms per topic and only the final state is sent, so a double tap sends nothing. Requests for different topics are sent one after another. On failure the card returns to the last server state and a toast shows.
 - **Undo for admin status changes.** A status change is saved at once; a bar "הסטטוס שונה ל״…״ · ביטול" stays for 5 seconds. Undo is a second `PATCH`. A failed save rolls the card back, shows an error and offers no undo.
 - he is RTL, ru is LTR. All copy is under `meetingAgenda.*` in `messages/he.json` and `messages/ru.json`; the admin meeting page uses `admin.records.meetings.detail.*`.
 
@@ -141,7 +148,7 @@ Built for a 390px phone; inputs are at least 16px (no iOS zoom) and controls at 
 
 - `src/lib/meetings/agenda.ts` — constants, the submission schema, `sortIdeas`, `canLike`, `isMeetingOpen`, merge helpers (pure).
 - `src/lib/meetings/voter.ts` — voter cookie signing and reading.
-- `src/lib/meetings/rate-limit.ts` — the limiter and the three limiter instances.
+- `src/lib/meetings/rate-limit.ts` — the limiter and the four limiter instances.
 - `src/components/features/meetings/MeetingAgendaPage.tsx` — both views.
 - `src/components/features/meetings/agenda/` — `TopicForm`, `TopicCard`, `SortToggle`, `AdminControls`, `useAgenda` (load, poll, likes, status), `useAdminControls` (filter, undo), `api.ts`, `deviceMemory.ts`.
 
@@ -173,15 +180,19 @@ ALLOW_PROD_WRITE_TESTS=1 npx playwright test tests/api/meetings-likes.spec.ts --
 - **Order matters.** `main` deploys to production, so the migration must be applied before this code is pushed: the like route needs the new table and column.
 - Rollback is in a comment at the end of the migration file. It is manual and needs the owner's OK; it drops the likes table and with it all likes.
 
+### Rollback
+
+Dropping `meeting_idea_likes` (with its trigger) and `meeting_ideas.likes_count` is possible, after reverting the code that reads them. **Do not disable RLS again** on `meetings`, `meeting_ideas` or `meeting_idea_likes` as part of a rollback: with RLS off, anyone holding the public anon key can insert, change and delete rows directly. Keep RLS on with zero policies; the API (service role) keeps working either way.
+
 ## Known follow-ups
 
 Deferred minors from the build, none blocking:
 
 - A like still waiting for its 400ms debounce is dropped if the parent leaves the page in that moment.
-- `GET` returns 500 when the likes query fails; it could return the list with `liked_by_me: false` instead.
-- The likes lookup uses `.in('idea_id', ids)`; with several hundred ideas in one meeting the URL could get too long.
+- Two tabs opened at once on a brand-new device can still mint two voter keys (the like queue is per page).
+- The likes lookup reads all of one voter's likes (default row cap 1000); a device with more likes than that across all meetings would see some as not liked.
 - The limiter evicts by insertion order, not least-recently-used, and uses `NextRequest.ip`, which is removed in Next 15.
 - The like-count trigger function has no `SET search_path`. It is correct while only the service role writes.
 - The like route sets the voter cookie on 404 and 400 responses too.
 - Accessibility polish: the like state is announced twice, the disabled like button shows icon and count only, and some focus rings are missing (the "שינוי" link, the collapsed admin form row).
-- Untested paths: the 429 toast, a stale poll arriving after a submit, undo failure, and the Russian admin copy.
+- Untested paths: the like 429 toast, a stale poll arriving after a submit, undo failure, and the Russian admin copy.
