@@ -13,9 +13,13 @@ export const LIKE_DEBOUNCE_MS = 400
 export const UNDO_MS = 5000
 export const JUMP_SCROLL_PX = 260
 
+export const REPLY_MAX_LENGTH = 500
+export const REPLY_COUNTER_THRESHOLD = 60
+
 export type AgendaSort = 'new' | 'top'
 
 export type AgendaErrorCode =
+  | 'unauthorized'
   | 'validation'
   | 'not_found'
   | 'meeting_closed'
@@ -40,6 +44,25 @@ export const topicSubmissionSchema = z.object({
 })
 
 export type TopicSubmission = z.infer<typeof topicSubmissionSchema>
+
+// Admin edit of a topic: its status, its public reply, or both. A blank reply
+// becomes null, which clears it.
+export const ideaAdminUpdateSchema = z
+  .object({
+    discussion_status: z.enum(['pending', 'discussed', 'decided']).optional(),
+    response_text: z
+      .string()
+      .trim()
+      .max(REPLY_MAX_LENGTH, 'reply_too_long')
+      .transform((value) => (value === '' ? null : value))
+      .nullable()
+      .optional(),
+  })
+  .refine((value) => value.discussion_status !== undefined || value.response_text !== undefined, {
+    message: 'nothing_to_update',
+  })
+
+export type IdeaAdminUpdate = z.infer<typeof ideaAdminUpdateSchema>
 
 export function isMeetingOpen(m: Pick<Meeting, 'is_open' | 'status'>): boolean {
   return m.is_open && m.status === 'open'

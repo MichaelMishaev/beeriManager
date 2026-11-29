@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { verifyJWT } from '@/lib/auth/jwt'
-import { z } from 'zod'
+import { ideaAdminUpdateSchema, type AgendaErrorCode } from '@/lib/meetings/agenda'
 
-const UpdateIdeaStatusSchema = z.object({
-  discussion_status: z.enum(['pending', 'discussed', 'decided'])
-})
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+export const fetchCache = 'force-no-store'
 
 interface RouteParams {
   params: Promise<{ id: string; ideaId: string }>
+}
+
+function fail(error: string, code: AgendaErrorCode, status: number) {
+  return NextResponse.json({ success: false, error, code }, { status })
 }
 
 export async function PATCH(
@@ -18,52 +22,57 @@ export async function PATCH(
   try {
     const token = req.cookies.get('auth-token')
     if (!token || !(await verifyJWT(token.value))) {
-      return NextResponse.json(
-        { success: false, error: 'נדרשת הרשאת מנהל' },
-        { status: 401 }
-      )
+      return fail('נדרשת הרשאת מנהל', 'unauthorized', 401)
     }
 
     const { id, ideaId } = await params
-    const body = await req.json()
-    const validation = UpdateIdeaStatusSchema.safeParse(body)
 
+    let body: unknown
+    try {
+      body = await req.json()
+    } catch {
+      return fail('נתונים לא תקינים', 'validation', 400)
+    }
+
+    const validation = ideaAdminUpdateSchema.safeParse(body)
     if (!validation.success) {
-      return NextResponse.json(
-        { success: false, error: 'נתונים לא תקינים' },
-        { status: 400 }
-      )
+      return fail('נתונים לא תקינים', 'validation', 400)
+    }
+
+    const { discussion_status, response_text } = validation.data
+    const update: {
+      discussion_status?: string
+      response_text?: string | null
+      responded_at?: string | null
+    } = {}
+    if (discussion_status !== undefined) update.discussion_status = discussion_status
+    if (response_text !== undefined) {
+      update.response_text = response_text
+      update.responded_at = response_text === null ? null : new Date().toISOString()
     }
 
     const supabase = await createClient()
 
     const { data, error } = await supabase
       .from('meeting_ideas')
-      .update({ discussion_status: validation.data.discussion_status })
+      .update(update)
       .eq('id', ideaId)
       .eq('meeting_id', id)
       .select()
       .single()
 
     if (error) {
-      console.error('Idea status update error:', error)
-      return NextResponse.json(
-        { success: false, error: 'שגיאה בעדכון הסטטוס' },
-        { status: 500 }
-      )
+      if (error.code === 'PGRST116') {
+        return fail('הנושא לא נמצא', 'not_found', 404)
+      }
+      console.error('Idea update error:', error)
+      return fail('שגיאה בעדכון הנושא', 'server', 500)
     }
 
-    return NextResponse.json({
-      success: true,
-      data,
-      message: 'הסטטוס עודכן בהצלחה'
-    })
+    return NextResponse.json({ success: true, data })
   } catch (error) {
     console.error('Idea PATCH error:', error)
-    return NextResponse.json(
-      { success: false, error: 'שגיאה בעדכון הסטטוס' },
-      { status: 500 }
-    )
+    return fail('שגיאה בעדכון הנושא', 'server', 500)
   }
 }
 

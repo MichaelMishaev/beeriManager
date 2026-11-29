@@ -649,6 +649,10 @@ export interface MeetingIdea {
   likes_count: number
   liked_by_me?: boolean
 
+  // Public admin reply (one per topic)
+  response_text?: string | null
+  responded_at?: string | null
+
   // Locale
   submission_locale: string
 

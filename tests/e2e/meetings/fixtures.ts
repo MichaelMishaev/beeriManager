@@ -1,6 +1,7 @@
 import { loadEnvConfig } from '@next/env'
 import { test, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { SignJWT } from 'jose'
+import { ideaAdminUpdateSchema } from '../../../src/lib/meetings/agenda'
 import type { DiscussionStatus, Meeting, MeetingIdea } from '../../../src/types'
 
 // Stubbed network for the public meeting topics page. Local dev points at the
@@ -18,7 +19,9 @@ function idea(
   discussion_status: DiscussionStatus,
   likes_count: number,
   liked_by_me: boolean,
-  created_at: string
+  created_at: string,
+  response_text: string | null = null,
+  responded_at: string | null = null
 ): MeetingIdea {
   return {
     id,
@@ -29,6 +32,8 @@ function idea(
     discussion_status,
     likes_count,
     liked_by_me,
+    response_text,
+    responded_at,
     submission_locale: 'he',
     created_at,
     updated_at: created_at,
@@ -38,9 +43,9 @@ function idea(
 export function buildIdeas(): MeetingIdea[] {
   return [
     idea('i1', 'אפשר להוסיף תאורה בחניה האחורית? בבקרים חשוך וילדים עוברים בין רכבים.', 'דנה לוי', 'pending', 9, false, '2026-11-29T06:40:00Z'),
-    idea('i2', 'מתי יתקנו את המזגנים בכיתות ה׳? שניים לא עובדים מאז ספטמבר.', 'רונית כהן', 'discussed', 14, true, '2026-11-28T09:00:00Z'),
+    idea('i2', 'מתי יתקנו את המזגנים בכיתות ה׳? שניים לא עובדים מאז ספטמבר.', 'רונית כהן', 'discussed', 14, true, '2026-11-28T09:00:00Z', 'הועבר לאב הבית, מחכים להצעת מחיר. נעדכן עד 10.12.', '2026-11-28T12:00:00Z'),
     idea('i3', 'אפשר לפתוח חוג רובוטיקה אחרי הצהריים? יש הורים שמוכנים לעזור במימון.', 'יוסי ברק', 'pending', 4, false, '2026-11-26T09:00:00Z'),
-    idea('i4', 'מה המדיניות לגבי שיעורי בית בסופ״ש בכיתות ד׳?', 'אורי שמש', 'decided', 11, false, '2026-11-24T09:00:00Z'),
+    idea('i4', 'מה המדיניות לגבי שיעורי בית בסופ״ש בכיתות ד׳?', 'אורי שמש', 'decided', 11, false, '2026-11-24T09:00:00Z', 'ההנהלה תעביר הנחיה לצוות: עד שעה אחת של שיעורי בית בסופ״ש.', '2026-11-25T12:00:00Z'),
   ]
 }
 
@@ -148,8 +153,21 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
 
     if (method === 'PATCH' && ideaId) {
       if (opts.patchStatus && opts.patchStatus >= 400) return failure(route, opts.patchStatus)
-      const { discussion_status } = body as { discussion_status: DiscussionStatus }
-      ideas = ideas.map((item) => (item.id === ideaId ? { ...item, discussion_status } : item))
+      const parsed = ideaAdminUpdateSchema.safeParse(body)
+      if (!parsed.success) {
+        return json(route, 400, { success: false, error: 'נתונים לא תקינים', code: 'validation' })
+      }
+      const patch = parsed.data
+      ideas = ideas.map((item) => {
+        if (item.id !== ideaId) return item
+        const next = { ...item }
+        if (patch.discussion_status !== undefined) next.discussion_status = patch.discussion_status
+        if (patch.response_text !== undefined) {
+          next.response_text = patch.response_text
+          next.responded_at = patch.response_text === null ? null : NOW
+        }
+        return next
+      })
       return json(route, 200, { success: true, data: ideas.find((item) => item.id === ideaId) })
     }
 
