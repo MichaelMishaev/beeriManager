@@ -1,5 +1,12 @@
 # Bugs found + fixed
 
+## 2026-11-29 — Meeting time saved in the wrong time zone
+- **How found:** while adding the date to the meeting page header; the stored value was `2026-12-04T19:56:00+00:00`.
+- **Root cause:** the new-meeting form sent the `datetime-local` value (no time zone) as is, and the `timestamptz` column read it as UTC. A typed time showed 2 hours late in Israel (3 in summer).
+- **Fix:** the form converts it with `localInputToIso` before sending; the meeting page header takes the day in `Asia/Jerusalem` (`meetingDay`).
+- **Not fixed:** meetings created before this change still hold the shifted time.
+- **Files:** `src/lib/meetings/date.ts`, `src/app/[locale]/(admin)/admin/meetings/new/page.tsx`, `src/components/features/meetings/agenda/MeetingDate.tsx`, `tests/unit/meetings/date.spec.ts`.
+
 ## 2026-11-29 — Meeting topics: Hebrew names scrambled the Russian byline
 
 - **How found:** read-only phone screenshots of the live `/ru/meetings/[id]` page after the release.

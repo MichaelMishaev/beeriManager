@@ -13,6 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link } from '@/i18n/navigation'
 import { AdminFormSection, AdminPageHeader } from '@/components/features/admin'
+import { localInputToIso } from '@/lib/meetings/date'
 
 function createMeetingSchema(messages: { titleMin: string; dateRequired: string }) {
   return z.object({
@@ -58,6 +59,7 @@ export default function NewMeetingPage() {
         },
         body: JSON.stringify({
           ...data,
+          meeting_date: localInputToIso(data.meeting_date),
           status: 'open',
           is_open: true
         })

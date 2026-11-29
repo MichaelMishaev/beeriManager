@@ -38,7 +38,7 @@ export function FilterTiles({ ideas, value, onChange }: FilterTilesProps) {
     <div
       role="group"
       aria-label={t('admin.filterLabel')}
-      className="grid grid-cols-4 gap-1.5 px-3 pb-2.5 pt-3"
+      className="grid grid-cols-4 gap-1.5 px-3 py-2"
     >
       {options.map((option) => {
         const selected = option === value
@@ -51,13 +51,13 @@ export function FilterTiles({ ideas, value, onChange }: FilterTilesProps) {
             aria-pressed={selected}
             onClick={() => onChange(option)}
             className={cn(
-              'flex h-[62px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border-[1.5px] px-1',
+              'flex h-12 min-w-0 flex-col items-center justify-center rounded-[10px] border-[1.5px] px-1',
               FOCUS_RING,
               selected ? 'border-[#003153] bg-[#003153] text-white' : 'border-[#DDE5EA] bg-white text-[#10212B]'
             )}
           >
-            <span className="text-[22px] font-bold leading-[1.1]">{count}</span>
-            <span className="flex max-w-full items-center gap-[5px] whitespace-nowrap text-[13.5px] font-medium">
+            <span className="text-lg font-bold leading-[1.15]">{count}</span>
+            <span className="flex max-w-full items-center gap-1 whitespace-nowrap text-xs font-medium">
               {option !== 'all' && (
                 <span
                   aria-hidden="true"
@@ -85,14 +85,14 @@ export function UndoBar({ statusLabel, onUndo }: UndoBarProps) {
     <div
       role="status"
       data-testid="undo-bar"
-      className="flex min-h-[52px] items-center justify-between gap-2.5 rounded-[14px] bg-[#10212B] p-1 ps-4 text-white shadow-[0_6px_18px_rgba(0,49,83,0.3)]"
+      className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-[#10212B] p-0.5 ps-3.5 text-white shadow-[0_6px_18px_rgba(0,49,83,0.3)]"
     >
-      <span className="text-[15px] leading-[1.4]">{t('admin.statusChanged', { status: statusLabel })}</span>
+      <span className="text-sm leading-[1.4]">{t('admin.statusChanged', { status: statusLabel })}</span>
       <button
         type="button"
         onClick={onUndo}
         className={cn(
-          'h-11 min-w-[72px] shrink-0 rounded-[10px] bg-white/[0.14] px-3.5 text-[15px] font-bold text-[#FFD27A]',
+          'h-11 min-w-[64px] shrink-0 rounded-[10px] bg-white/[0.14] px-3 text-sm font-bold text-[#FFD27A]',
           FOCUS_RING
         )}
       >
@@ -143,22 +143,22 @@ export function AdminShareBar({ url, shareText }: AdminShareBarProps) {
         type="button"
         onClick={shareOnWhatsApp}
         className={cn(
-          'flex h-[52px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#003153] px-2 text-base font-bold text-white',
+          'flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#003153] px-2 text-[15px] font-bold text-white',
           FOCUS_RING
         )}
       >
-        <Share2 aria-hidden="true" className="h-[19px] w-[19px] shrink-0" />
+        <Share2 aria-hidden="true" className="h-[17px] w-[17px] shrink-0" />
         <span className="truncate">{t('admin.shareWhatsApp')}</span>
       </button>
       <button
         type="button"
         onClick={() => void copyLink()}
         className={cn(
-          'flex h-[52px] min-w-[104px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-[#C5D2DA] bg-white px-2 text-[15px] font-bold text-[#003153]',
+          'flex h-11 min-w-[92px] shrink-0 items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#C5D2DA] bg-white px-2 text-sm font-bold text-[#003153]',
           FOCUS_RING
         )}
       >
-        <Copy aria-hidden="true" className="h-[17px] w-[17px] shrink-0" />
+        <Copy aria-hidden="true" className="h-4 w-4 shrink-0" />
         <span aria-live="polite">{copied ? t('admin.copied') : t('admin.copy')}</span>
       </button>
     </div>

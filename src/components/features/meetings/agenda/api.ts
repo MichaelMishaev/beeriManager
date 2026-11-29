@@ -80,3 +80,15 @@ export async function patchStatus(
     jsonInit('PATCH', { discussion_status: status })
   )
 }
+
+// Sets, replaces or (with null) removes the admin's public reply to a topic.
+export function patchReply(
+  meetingId: string,
+  ideaId: string,
+  responseText: string | null
+): Promise<MeetingIdea> {
+  return request<MeetingIdea>(
+    `/api/meetings/${meetingId}/ideas/${ideaId}`,
+    jsonInit('PATCH', { response_text: responseText })
+  )
+}

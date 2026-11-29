@@ -128,3 +128,16 @@ export function mergePolledIdeas(
     return { ...idea, likes_count: localIdea.likes_count, liked_by_me: localIdea.liked_by_me }
   })
 }
+
+/** The query parameter that points a meeting link at one topic. */
+export const TOPIC_PARAM = 'topic'
+
+/** The meeting page address without query or hash. */
+export function meetingUrl(href: string): string {
+  const url = new URL(href)
+  return `${url.origin}${url.pathname}`
+}
+
+export function topicUrl(href: string, ideaId: string): string {
+  return `${meetingUrl(href)}?${TOPIC_PARAM}=${encodeURIComponent(ideaId)}`
+}

@@ -25,11 +25,11 @@ interface TopicFormProps {
   onInputChange?: () => void
 }
 
-const CARD_CLASS = 'rounded-2xl border border-[#DDE5EA] bg-white p-4'
+const CARD_CLASS = 'rounded-2xl border border-[#DDE5EA] bg-white p-2.5'
 const FIELD_CLASS =
-  'box-border w-full rounded-xl border-[1.5px] bg-white text-[17px] text-[#10212B] placeholder:text-[#7C8B95] focus:border-[#0D98BA] focus:outline-none focus:ring-2 focus:ring-[#0D98BA]/30'
-const LABEL_CLASS = 'text-[15px] font-medium text-[#33444F]'
-const ERROR_CLASS = 'text-sm text-[#B3261E]'
+  'box-border w-full rounded-[10px] border-[1.5px] bg-white text-base text-[#10212B] placeholder:text-[15px] placeholder:text-[#7C8B95] focus:border-[#0D98BA] focus:outline-none focus:ring-2 focus:ring-[#0D98BA]/30'
+const LABEL_CLASS = 'text-[13px] font-medium text-[#33444F]'
+const ERROR_CLASS = 'text-[13px] text-[#B3261E]'
 
 export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted, onInputChange }: TopicFormProps) {
   const t = useTranslations('meetingAgenda')
@@ -53,8 +53,8 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
   if (!isOpen) {
     return (
       <section className={cn(CARD_CLASS, 'flex flex-col gap-1 text-center')}>
-        <p className="text-base font-bold text-[#10212B]">{t('form.closedTitle')}</p>
-        <p className="text-sm text-[#4A5B66]">{t('form.closedBody')}</p>
+        <p className="text-[15px] font-bold text-[#10212B]">{t('form.closedTitle')}</p>
+        <p className="text-[13px] text-[#4A5B66]">{t('form.closedBody')}</p>
       </section>
     )
   }
@@ -65,9 +65,9 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
         type="button"
         aria-expanded={false}
         onClick={() => setExpanded(true)}
-        className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-[#C5D2DA] bg-white text-base font-bold text-[#003153] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]"
+        className="flex h-11 w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-[#C5D2DA] bg-white text-[15px] font-bold text-[#003153] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA]"
       >
-        <Plus aria-hidden="true" className="h-[18px] w-[18px]" />
+        <Plus aria-hidden="true" className="h-4 w-4" />
         {t('form.addTopicRow')}
       </button>
     )
@@ -156,20 +156,20 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
   }
 
   return (
-    <form noValidate onSubmit={onFormSubmit} className={cn(CARD_CLASS, 'flex flex-col gap-3')}>
+    <form noValidate onSubmit={onFormSubmit} className={cn(CARD_CLASS, 'flex flex-col gap-2')}>
       {sent && (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-[10px] bg-[#E3F4EA] p-3 text-[15px] font-medium leading-[1.4] text-[#0F5132]"
+          className="flex items-center gap-2 rounded-[10px] bg-[#E3F4EA] px-3 py-2 text-sm font-medium leading-[1.4] text-[#0F5132]"
         >
-          <Check aria-hidden="true" className="h-5 w-5 shrink-0" strokeWidth={2.4} />
+          <Check aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={2.4} />
           {t('form.sent')}
         </p>
       )}
 
       {usingSavedName ? (
-        <div className="flex min-h-[48px] items-center justify-between gap-2.5 rounded-xl bg-[#F5F8FA] pe-1 ps-3.5">
-          <span className="min-w-0 truncate text-[15px] text-[#33444F]">
+        <div className="flex min-h-11 items-center justify-between gap-2 rounded-[10px] bg-[#F5F8FA] ps-3">
+          <span className="min-w-0 truncate text-sm text-[#33444F]">
             {t('form.sendingAs', { name: savedName })}
           </span>
           <button
@@ -180,13 +180,13 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
               edited()
               requestAnimationFrame(() => nameRef.current?.focus())
             }}
-            className="h-11 min-w-[64px] shrink-0 rounded-[10px] px-3 text-[15px] font-bold text-[#0A6F88]"
+            className="h-11 min-w-[56px] shrink-0 rounded-[10px] px-3 text-sm font-bold text-[#0A6F88]"
           >
             {t('form.changeName')}
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <label htmlFor="name-input" className={LABEL_CLASS}>
             {t('form.nameLabel')}
           </label>
@@ -207,7 +207,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
             aria-invalid={nameMissing}
             aria-describedby={nameMissing ? 'name-error' : undefined}
             placeholder={t('form.namePlaceholder')}
-            className={cn(FIELD_CLASS, 'h-[52px] px-3.5', nameMissing ? 'border-[#B3261E]' : 'border-[#C5D2DA]')}
+            className={cn(FIELD_CLASS, 'h-11 px-3', nameMissing ? 'border-[#B3261E]' : 'border-[#C5D2DA]')}
           />
           {nameMissing && (
             <span id="name-error" role="alert" className={ERROR_CLASS}>
@@ -217,7 +217,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1">
         <div className="flex items-baseline justify-between gap-2.5">
           <label htmlFor="topic-input" className={LABEL_CLASS}>
             {t('form.topicLabel')}
@@ -251,7 +251,7 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
           placeholder={t('form.topicPlaceholder')}
           className={cn(
             FIELD_CLASS,
-            'h-[100px] resize-none px-3.5 py-3 leading-normal',
+            'h-[68px] resize-none px-3 py-2 leading-normal',
             topicError ? 'border-[#B3261E]' : 'border-[#C5D2DA]'
           )}
         />
@@ -271,16 +271,16 @@ export function TopicForm({ meetingId, isOpen, collapsible = false, onSubmitted,
       <button
         type="submit"
         disabled={submitting}
-        className="flex h-[54px] items-center justify-center gap-2.5 rounded-[14px] bg-[#003153] text-lg font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA] disabled:opacity-70"
+        className="flex h-11 min-w-[160px] items-center justify-center gap-1.5 self-center rounded-[10px] bg-[#003153] px-8 text-[15px] font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0D98BA] disabled:opacity-70"
       >
         {submitting ? (
-          <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
+          <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
         ) : (
-          <Send aria-hidden="true" className="h-5 w-5 rtl:-scale-x-100" />
+          <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
         )}
         {submitting ? t('form.submitting') : t('form.submit')}
       </button>
-      <p className="text-center text-[13px] leading-[1.45] text-[#4A5B66]">{t('form.privacy')}</p>
+      <p className="text-center text-xs leading-[1.35] text-[#4A5B66]">{t('form.privacy')}</p>
     </form>
   )
 }

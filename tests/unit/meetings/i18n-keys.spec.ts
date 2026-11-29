@@ -46,7 +46,7 @@ const AGENDA_KEYS = [
   'admin.filterLabel', 'admin.filterAll', 'admin.statusGroup', 'admin.rank',
   'admin.statusChanged', 'admin.undo', 'admin.statusError',
   'admin.shareWhatsApp', 'admin.copy', 'admin.copied', 'admin.copyFailed',
-  'share.text',
+  'share.text', 'share.topicText', 'share.topicAria',
   'reply.marker', 'reply.author', 'reply.adminBadge', 'reply.repliedAt',
   'reply.replyButton', 'reply.placeholder', 'reply.nudgePlaceholder', 'reply.inputLabel',
   'reply.send', 'reply.sending', 'reply.publicNote', 'reply.cancel',

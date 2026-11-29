@@ -235,6 +235,14 @@
   }
 }
 
+/* Facebook-style like: the thumb pops once when a topic is marked. */
+@keyframes fb-like-pop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.28) rotate(-14deg); }
+  70% { transform: scale(0.94) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
 @keyframes slideUp {
   0% {
     opacity: 0;

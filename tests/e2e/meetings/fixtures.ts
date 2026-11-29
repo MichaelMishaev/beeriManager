@@ -56,6 +56,8 @@ export interface StubOptions {
   putStatus?: number
   putDelayMs?: number
   patchStatus?: number
+  /** Holds every PATCH answer back this long (real time). */
+  patchDelayMs?: number
 }
 
 export interface StubRequest {
@@ -152,6 +154,7 @@ export async function stubAgendaApi(page: Page, opts: StubOptions = {}): Promise
     }
 
     if (method === 'PATCH' && ideaId) {
+      if (opts.patchDelayMs) await new Promise((resolve) => setTimeout(resolve, opts.patchDelayMs))
       if (opts.patchStatus && opts.patchStatus >= 400) return failure(route, opts.patchStatus)
       const parsed = ideaAdminUpdateSchema.safeParse(body)
       if (!parsed.success) {

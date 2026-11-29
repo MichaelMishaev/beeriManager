@@ -13,7 +13,7 @@ import {
   type AgendaSort,
 } from '@/lib/meetings/agenda'
 import type { DiscussionStatus, MeetingIdea } from '@/types'
-import { AgendaApiError, fetchAgenda, patchStatus, putLike, type AgendaData } from './api'
+import { AgendaApiError, fetchAgenda, patchReply, patchStatus, putLike, type AgendaData } from './api'
 import { loadMyIdeaIds, rememberMyIdea } from './deviceMemory'
 
 // State for the public meeting topics page: load + 15s poll, the remembered
@@ -33,6 +33,14 @@ interface StatusEdit {
   inFlight: number
   settledAt: number
   /** Requests for one idea are sent one after another, so they land in order. */
+  queue: Promise<void>
+}
+
+// One per idea whose reply the admin changed and a poll has not confirmed yet.
+interface ReplyEdit {
+  inFlight: number
+  settledAt: number
+  /** Saves for one idea are sent one after another, so they land in order. */
   queue: Promise<void>
 }
 
@@ -69,6 +77,7 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
   // would each be issued a different voter key, and one like would be orphaned.
   const likeQueue = useRef<Promise<void>>(Promise.resolve())
   const statusEdits = useRef(new Map<string, StatusEdit>())
+  const replyEdits = useRef(new Map<string, ReplyEdit>())
 
   // The list order only changes when `resort` is given: an own like never moves a card.
   const commit = useCallback((next: MeetingIdea[], resort: AgendaSort | null) => {
@@ -101,9 +110,20 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
           statusEdits.current.delete(id)
         }
       })
+      // Likewise a reply the admin just saved or deleted.
+      const localReply = new Map<string, Pick<MeetingIdea, 'response_text' | 'responded_at'>>()
+      replyEdits.current.forEach((edit, id) => {
+        const local = ideasRef.current.find((idea) => idea.id === id)
+        if (local && (edit.inFlight > 0 || edit.settledAt > startedAt)) {
+          localReply.set(id, { response_text: local.response_text, responded_at: local.responded_at })
+        } else {
+          replyEdits.current.delete(id)
+        }
+      })
       const merged = mergePolledIdeas(polled, ideasRef.current, keepLocalLike).map((idea) => {
         const status = localStatus.get(idea.id)
-        return status ? { ...idea, discussion_status: status } : idea
+        const reply = localReply.get(idea.id)
+        return { ...idea, ...(status ? { discussion_status: status } : {}), ...reply }
       })
 
       setMeeting(data.meeting)
@@ -251,6 +271,46 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
     [meetingId, commit, t]
   )
 
+  // Admin only. Saves (or with null, deletes) the public reply and shows what the
+  // server stored. Resolves to false on failure, with the old reply left as is.
+  const saveReply = useCallback(
+    async (id: string, text: string | null): Promise<boolean> => {
+      let edit = replyEdits.current.get(id)
+      if (!edit) {
+        edit = { inFlight: 0, settledAt: 0, queue: Promise.resolve() }
+        replyEdits.current.set(id, edit)
+      }
+      const current = edit
+      current.inFlight += 1
+
+      const request = current.queue.then(() => patchReply(meetingId, id, text))
+      current.queue = request.then(
+        () => undefined,
+        () => undefined
+      )
+      try {
+        const row = await request
+        commit(
+          ideasRef.current.map((item) =>
+            item.id === id
+              ? { ...item, response_text: row.response_text ?? null, responded_at: row.responded_at ?? null }
+              : item
+          ),
+          null
+        )
+        toast({ description: t(text === null ? 'reply.deleted' : 'reply.saved'), duration: ERROR_TOAST_MS })
+        return true
+      } catch {
+        toast({ description: t('reply.saveError'), variant: 'destructive', duration: ERROR_TOAST_MS })
+        return false
+      } finally {
+        current.inFlight -= 1
+        current.settledAt = ++clock.current
+      }
+    },
+    [meetingId, commit, t]
+  )
+
   const setSort = useCallback((next: AgendaSort) => {
     sortRef.current = next
     setSortState(next)
@@ -287,5 +347,6 @@ export function useAgenda(meetingId: string, initialSort: AgendaSort) {
     toggleLike,
     addSubmitted,
     changeStatus,
+    saveReply,
   }
 }

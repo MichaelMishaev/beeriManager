@@ -11,7 +11,7 @@ The same URL serves two views. The server component (`src/app/[locale]/meetings/
 **Parent (anyone with the link, no login)**
 - Top bar: "ועד ההורים", the meeting title, a WhatsApp share button.
 - Form: name + topic ("מה תרצו להעלות?"). A name is required; submissions are never anonymous, and the form says so ("השם והנושא גלויים לכל מי שקיבל את הקישור").
-- List of all topics with a count, a sort toggle (חדשים / הכי חשובים, default **חדשים**), a status legend, and a "גם לי חשוב" button with a count on every card. A parent may like their own topic. Likes can be taken back.
+- List of all topics with a count, a sort toggle (חדשים / הכי חשובים, default **חדשים**), a status legend, and a "גם לי חשוב" button with a count on every card. The button follows the Facebook Like pattern: no border, gray (`#65676B`) until pressed, then Facebook blue (`#0866FF`) with a filled thumb. A parent may like their own topic. Likes can be taken back.
 - The list refreshes itself every 15 seconds.
 - On a closed meeting the form is replaced by "הרשימה סגורה לנושאים חדשים", the like hint is hidden and all like buttons are disabled. A screen reader hears "הרשימה סגורה (N הורים)" on an open topic and "הנושא נסגר (N הורים)" on a טופל topic.
 

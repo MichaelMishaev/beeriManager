@@ -21,6 +21,7 @@ export function useAdminControls(
 ) {
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null)
+  const [replying, setReplying] = useState<{ id: string; nudge: boolean } | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const clearUndoTimer = useCallback(() => {
@@ -35,6 +36,17 @@ export function useAdminControls(
     [ideas, filter]
   )
 
+  // Only one composer is open at a time: opening another replaces it, except
+  // the nudge, which never takes over a composer that is already open.
+  const openReply = useCallback((id: string, nudge = false) => {
+    setReplying((current) => (nudge && current && current.id !== id ? current : { id, nudge }))
+  }, [])
+
+  // A save that finishes late must not close a composer opened on another card since.
+  const closeReply = useCallback((id?: string) => {
+    setReplying((current) => (id === undefined || current?.id === id ? null : current))
+  }, [])
+
   const changeStatus = useCallback(
     (id: string, next: DiscussionStatus) => {
       const idea = ideas.find((item) => item.id === id)
@@ -45,12 +57,15 @@ export function useAdminControls(
       setUndoOffer(offer)
       undoTimer.current = setTimeout(() => setUndoOffer(null), UNDO_MS)
 
+      // Marking a topic handled invites a reply, but never requires one.
+      if (next === 'decided' && !idea.response_text) openReply(id, true)
+
       void saveStatus(id, next).then((saved) => {
         // Nothing to undo when the change was not saved.
         if (!saved) setUndoOffer((current) => (current === offer ? null : current))
       })
     },
-    [ideas, saveStatus, clearUndoTimer]
+    [ideas, saveStatus, clearUndoTimer, openReply]
   )
 
   const undo = useCallback(() => {
@@ -60,5 +75,16 @@ export function useAdminControls(
     void saveStatus(undoOffer.id, undoOffer.previous)
   }, [undoOffer, saveStatus, clearUndoTimer])
 
-  return { filter, setFilter, visibleIdeas, undoStatus: undoOffer?.next ?? null, changeStatus, undo }
+  return {
+    filter,
+    setFilter,
+    visibleIdeas,
+    undoStatus: undoOffer?.next ?? null,
+    changeStatus,
+    undo,
+    replyingId: replying?.id ?? null,
+    replyNudge: replying?.nudge ?? false,
+    openReply,
+    closeReply,
+  }
 }
