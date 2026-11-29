@@ -1,5 +1,12 @@
 # Bugs found + fixed
 
+## 2026-11-29 — Meeting topics could be submitted without a name
+- **How found:** spec review on 2026-11-29 (meeting topics and likes): the topic form requires a name, but the API did not.
+- **Root cause:** `POST /api/meetings/[id]/ideas` treated `submitter_name` as optional and stored `null` instead of the name whenever `is_anonymous` was true, which was also the default when the field was missing.
+- **Fix:** the route validates with the shared zod schema `topicSubmissionSchema` (`src/lib/meetings/agenda.ts`), which requires a trimmed name of 1–100 characters; the name is always stored and `is_anonymous` is always `false`. Errors now carry a `code` (`validation` / `not_found` / `meeting_closed` / `server`).
+- **Verified:** `npm run type-check` and `npm run lint` pass; the schema is covered by `tests/unit/meetings/agenda.spec.ts`. **Not verified:** the route itself was not called (local env uses the production database); that check is planned for a later task.
+- **Files:** `src/app/api/meetings/[id]/ideas/route.ts`.
+
 ## 2026-11-25 — AI assistant route answered without login
 - **How found:** review during the admin redesign: `POST /api/ai-assistant` had no auth check, so anyone with the URL could spend the OpenAI budget.
 - **Fix:** the route requires the admin `auth-token` (401 otherwise). `src/app/api/ai-assistant/route.ts`. The daily usage limit was then removed completely at the owner's request (route, chat counter, `/api/ai-assistant/check-limit`); the 5000-character message limit stays.

@@ -1,17 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { z } from 'zod'
+import { isMeetingOpen, topicSubmissionSchema, type AgendaErrorCode } from '@/lib/meetings/agenda'
+import { VOTER_COOKIE, readVoterKey } from '@/lib/meetings/voter'
+import type { MeetingIdea } from '@/types'
 
-const IdeaSchema = z.object({
-  title: z.string().min(2, 'הכותרת חייבת להכיל לפחות 2 תווים').max(200),
-  description: z.string().optional(),
-  submitter_name: z.string().optional().nullable(),
-  is_anonymous: z.boolean().default(true),
-  submission_locale: z.string().default('he')
-})
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+export const fetchCache = 'force-no-store'
+
+function fail(error: string, code: AgendaErrorCode, status: number, details?: string[]) {
+  return NextResponse.json(
+    { success: false, error, code, ...(details ? { details } : {}) },
+    { status }
+  )
+}
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
@@ -25,14 +30,11 @@ export async function GET(
       .single()
 
     if (meetingError || !meeting) {
-      return NextResponse.json(
-        { success: false, error: 'הפגישה לא נמצאה' },
-        { status: 404 }
-      )
+      return fail('הפגישה לא נמצאה', 'not_found', 404)
     }
 
     // Fetch all ideas for this meeting
-    const { data: ideas, error: ideasError } = await supabase
+    const { data: rows, error: ideasError } = await supabase
       .from('meeting_ideas')
       .select('*')
       .eq('meeting_id', params.id)
@@ -40,26 +42,49 @@ export async function GET(
 
     if (ideasError) {
       console.error('Ideas fetch error:', ideasError)
-      return NextResponse.json(
-        { success: false, error: 'שגיאה בטעינת הרעיונות' },
-        { status: 500 }
-      )
+      return fail('שגיאה בטעינת הרעיונות', 'server', 500)
     }
+
+    const ideaRows: MeetingIdea[] = rows || []
+    const ids = ideaRows.map((idea) => idea.id)
+    const voterKey = readVoterKey(req.cookies.get(VOTER_COOKIE)?.value)
+
+    // One query for everything this device liked in this meeting
+    const likedIds = new Set<string>()
+    if (voterKey && ids.length > 0) {
+      const { data: likes, error: likesError } = await supabase
+        .from('meeting_idea_likes')
+        .select('idea_id')
+        .eq('voter_key', voterKey)
+        .in('idea_id', ids)
+
+      if (likesError) {
+        console.error('Idea likes fetch error:', likesError)
+        return fail('שגיאה בטעינת הרעיונות', 'server', 500)
+      }
+
+      for (const like of likes || []) {
+        likedIds.add(like.idea_id)
+      }
+    }
+
+    const ideas: MeetingIdea[] = ideaRows.map((idea) => ({
+      ...idea,
+      likes_count: idea.likes_count ?? 0,
+      liked_by_me: likedIds.has(idea.id),
+    }))
 
     return NextResponse.json({
       success: true,
       data: {
         meeting,
-        ideas: ideas || []
+        ideas
       },
-      count: ideas?.length || 0
+      count: ideas.length
     })
   } catch (error) {
     console.error('Meeting ideas GET error:', error)
-    return NextResponse.json(
-      { success: false, error: 'שגיאה בטעינת הרעיונות' },
-      { status: 500 }
-    )
+    return fail('שגיאה בטעינת הרעיונות', 'server', 500)
   }
 }
 
@@ -68,17 +93,16 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const body = await req.json()
-    const validation = IdeaSchema.safeParse(body)
+    const body: unknown = await req.json().catch(() => null)
+    const validation = topicSubmissionSchema.safeParse(body)
 
     if (!validation.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'נתונים לא תקינים',
-          details: validation.error.errors.map(err => err.message)
-        },
-        { status: 400 }
+      // details are error codes (name_required, topic_too_short, ...), not UI text
+      return fail(
+        'נתונים לא תקינים',
+        'validation',
+        400,
+        validation.error.issues.map((issue) => issue.message)
       )
     }
 
@@ -92,26 +116,19 @@ export async function POST(
       .single()
 
     if (meetingError || !meeting) {
-      return NextResponse.json(
-        { success: false, error: 'הפגישה לא נמצאה' },
-        { status: 404 }
-      )
+      return fail('הפגישה לא נמצאה', 'not_found', 404)
     }
 
-    if (!meeting.is_open || meeting.status !== 'open') {
-      return NextResponse.json(
-        { success: false, error: 'הפגישה אינה פתוחה לשליחת רעיונות' },
-        { status: 403 }
-      )
+    if (!isMeetingOpen(meeting)) {
+      return fail('הפגישה אינה פתוחה לשליחת רעיונות', 'meeting_closed', 403)
     }
 
-    // Create idea
+    // The name is always stored: submissions are never anonymous
     const ideaData = {
       meeting_id: params.id,
       title: validation.data.title,
-      description: validation.data.description || null,
-      submitter_name: validation.data.is_anonymous ? null : validation.data.submitter_name,
-      is_anonymous: validation.data.is_anonymous,
+      submitter_name: validation.data.submitter_name,
+      is_anonymous: false,
       submission_locale: validation.data.submission_locale
     }
 
@@ -123,10 +140,7 @@ export async function POST(
 
     if (error) {
       console.error('Idea creation error:', error)
-      return NextResponse.json(
-        { success: false, error: 'שגיאה בשליחת הרעיון' },
-        { status: 500 }
-      )
+      return fail('שגיאה בשליחת הרעיון', 'server', 500)
     }
 
     return NextResponse.json({
@@ -139,9 +153,6 @@ export async function POST(
     })
   } catch (error) {
     console.error('Idea POST error:', error)
-    return NextResponse.json(
-      { success: false, error: 'שגיאה בשליחת הרעיון' },
-      { status: 500 }
-    )
+    return fail('שגיאה בשליחת הרעיון', 'server', 500)
   }
 }
