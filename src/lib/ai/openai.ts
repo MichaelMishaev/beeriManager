@@ -8,7 +8,7 @@ export const openai = new OpenAI({
 // Model configuration
 export const AI_CONFIG = {
   model: 'gpt-6.1-terra', // GPT-6.1 Terra: fast, efficient, 1.05M context
-  max_completion_tokens: 5000, // Extra headroom for complex responses
+  // No max_completion_tokens: long event lists must not be cut off mid-reply
   // Terra defaults to medium reasoning, which Chat Completions rejects together with function
   // tools ("Function tools with reasoning_effort are not supported"). 'none' also matches the
   // previous gpt-5.1 default and keeps reasoning tokens from eating max_completion_tokens.

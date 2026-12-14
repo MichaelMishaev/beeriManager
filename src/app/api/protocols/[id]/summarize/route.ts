@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { openai, AI_CONFIG } from '@/lib/ai/openai'
 import { aiLogger } from '@/lib/ai/logger'
+import { calculateCost } from '@/lib/ai/cost-tracker'
 
 export async function POST(
   req: NextRequest,
@@ -272,10 +273,7 @@ export async function POST(
 
     // Check if GPT returned a valid summary
     if (!summary || summary.trim().length === 0) {
-      // Calculate cost even for failed attempts (GPT-4o Mini pricing)
-      const inputCost = (response.usage?.prompt_tokens || 0) * (0.00015 / 1000)
-      const outputCost = (response.usage?.completion_tokens || 0) * (0.0006 / 1000)
-      const cost = inputCost + outputCost
+      const cost = response.usage ? calculateCost(response.usage, AI_CONFIG.model) : 0
 
       // Log the failure
       aiLogger.logProtocolSummaryResponse({
@@ -303,10 +301,7 @@ export async function POST(
       )
     }
 
-    // Calculate cost (GPT-4o Mini pricing: $0.00015 per 1K input tokens, $0.0006 per 1K output tokens)
-    const inputCost = (response.usage?.prompt_tokens || 0) * (0.00015 / 1000)
-    const outputCost = (response.usage?.completion_tokens || 0) * (0.0006 / 1000)
-    const cost = inputCost + outputCost
+    const cost = response.usage ? calculateCost(response.usage, AI_CONFIG.model) : 0
 
     // Log the successful response
     aiLogger.logProtocolSummaryResponse({

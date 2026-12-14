@@ -230,7 +230,6 @@ export async function POST(req: NextRequest) {
         metadata: {
           fullRequest: {
             model: AI_CONFIG.model,
-            max_completion_tokens: AI_CONFIG.max_completion_tokens,
             messages: requestMessages, // FULL request messages
             timestamp: new Date().toISOString(),
           },
@@ -240,7 +239,6 @@ export async function POST(req: NextRequest) {
       const response = await openai.chat.completions.create({
         model: AI_CONFIG.model,
         reasoning_effort: AI_CONFIG.reasoning_effort,
-        max_completion_tokens: AI_CONFIG.max_completion_tokens,
         messages: requestMessages,
         // No function calling for understanding - just text response
       })
@@ -302,7 +300,6 @@ export async function POST(req: NextRequest) {
         metadata: {
           fullRequest: {
             model: AI_CONFIG.model,
-            max_completion_tokens: AI_CONFIG.max_completion_tokens,
             messages: requestMessages, // FULL request messages
             tools: AI_TOOLS, // FULL tools definition
             tool_choice: 'auto',
@@ -317,7 +314,6 @@ export async function POST(req: NextRequest) {
       const response = await openai.chat.completions.create({
         model: AI_CONFIG.model,
         reasoning_effort: AI_CONFIG.reasoning_effort,
-        max_completion_tokens: AI_CONFIG.max_completion_tokens,
         // Note: temperature is not included - reasoning models only support the default value
         messages: requestMessages,
         tools: AI_TOOLS,

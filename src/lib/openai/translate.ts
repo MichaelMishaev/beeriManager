@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { AI_CONFIG } from '@/lib/ai/openai'
 
 export interface TranslationResult {
   text: string
@@ -6,7 +7,7 @@ export interface TranslationResult {
 }
 
 /**
- * Translate Hebrew text to Russian using GPT-4o-mini
+ * Translate Hebrew text to Russian using the model in AI_CONFIG
  */
 export async function translateHebrewToRussian(hebrewText: string): Promise<TranslationResult> {
   if (!hebrewText || hebrewText.trim().length === 0) {
@@ -19,7 +20,8 @@ export async function translateHebrewToRussian(hebrewText: string): Promise<Tran
 
   try {
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+      model: AI_CONFIG.model,
+      reasoning_effort: AI_CONFIG.reasoning_effort,
       messages: [
         {
           role: 'system',
@@ -37,7 +39,7 @@ Rules:
         }
       ],
       temperature: 0.3,
-      max_tokens: 4000,
+      max_completion_tokens: 4000,
     })
 
     const text = completion.choices[0]?.message?.content?.trim() || ''

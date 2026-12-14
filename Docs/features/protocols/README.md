@@ -32,5 +32,5 @@ Plain text, matching what the public page renders: short paragraphs separated by
 - Tests: `tests/e2e/admin/protocol-format.spec.ts` (route mocked; needs `ADMIN_PASSWORD` in the environment to log in)
 
 ### Known limits
-- `src/lib/openai/formatText.ts` (HTML formatter for uploaded PDF/DOCX, `gpt-4o-mini`, 16k chars, silently truncates) is a different path and was not changed.
+- `src/lib/openai/formatText.ts` (HTML formatter for uploaded PDF/DOCX, model from `AI_CONFIG`, 16k chars, silently truncates) is a different path and was not changed.
 - The page's existing `sonner` toasts do not display, because only the shadcn `<Toaster />` is mounted in `src/app/[locale]/layout.tsx`. The new button therefore shows inline messages instead.

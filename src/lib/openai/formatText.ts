@@ -1,4 +1,5 @@
 import OpenAI from 'openai'
+import { AI_CONFIG } from '@/lib/ai/openai'
 
 export interface FormattedTextResult {
   html: string
@@ -27,7 +28,8 @@ export async function formatTextToHTML(plainText: string): Promise<FormattedText
 
   try {
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini', // Cheaper and better than GPT-3.5-turbo!
+      model: AI_CONFIG.model,
+      reasoning_effort: AI_CONFIG.reasoning_effort,
       messages: [
         {
           role: 'system',
@@ -57,7 +59,7 @@ Example output:
         }
       ],
       temperature: 0.3, // Low temperature for consistent formatting
-      max_tokens: 2000,
+      max_completion_tokens: 2000,
     })
 
     const html = completion.choices[0]?.message?.content?.trim() || ''
